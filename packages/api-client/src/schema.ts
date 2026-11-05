@@ -50,7 +50,7 @@ export interface paths {
     };
     /**
      * Whether the box is set up and whether setup is open
-     * @description Public, so a new browser knows whether to show setup or connect. `setupOpen` is true for 10 minutes after a short press of the power button while the box has no user. Errors: none beyond the default.
+     * @description Public, so a new browser knows whether to show setup or connect, and the Add a device QR can carry the box's addresses and certificate fingerprint (ADR 0011). `setupOpen` is true for 10 minutes after a short press of the power button while the box has no user. Errors: none beyond the default.
      */
     get: operations['getInfo'];
     put?: never;
@@ -666,6 +666,10 @@ export interface components {
       setupOpen: boolean;
       /** @description boxd build version. */
       version: string;
+      /** @description SHA-256 of the DER certificate the box serves, lowercase hex. The pairing QR carries it and the phone app pins it (ADR 0011). */
+      certSha256: string;
+      /** @description Where the box can be reached on the home network, as `host:port`: every private IPv4 address of the box, then `cloudbox.local:<port>`. */
+      addresses: string[];
     };
     SetupRequest: {
       user: components['schemas']['NewUser'];
@@ -725,8 +729,11 @@ export interface components {
       keyEnc: components['schemas']['WrappedKey'];
       seq: number;
     };
-    /** @enum {string} */
-    BlobRole: 'original' | 'preview' | 'thumb';
+    /**
+     * @description `live` is the paired video of a Live Photo (ADR 0012): optional, and only on an item that also has an `original`.
+     * @enum {string}
+     */
+    BlobRole: 'original' | 'preview' | 'thumb' | 'live';
     NewItem: {
       id: components['schemas']['Id'];
       collectionId: components['schemas']['Id'];

@@ -9,7 +9,7 @@ DATA_DIR := $(CURDIR)/.data
 DIST_DIR := $(CURDIR)/dist
 VERSION  ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: help dev web test test-e2e test-arm64 build-pi reset-dev lint generate check-generated
+.PHONY: help dev web test test-e2e test-arm64 build-pi reset-dev lint generate check-generated app-android test-app test-phone
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-16s %s\n", $$1, $$2}'
@@ -28,6 +28,15 @@ test: ## Go tests (with -race, with and without the sim tag), TypeScript tests a
 
 test-e2e: ## Playwright + axe web tests (Chromium; builds the web app and a sim boxd first)
 	pnpm --filter @cloudbox/e2e test:e2e
+
+app-android: ## Build and install the phone app (debug) on the running Android emulator
+	@echo "app-android arrives in M3 Task 5"
+
+test-app: ## Phone app unit tests (Jest)
+	@echo "test-app arrives in M3 Task 5"
+
+test-phone: ## Maestro phone journeys on the Android emulator (FLOWS="e2e-phone/flows/x.yaml ...")
+	@echo "test-phone arrives in M3 Task 5"
 
 test-arm64: ## Go tests on linux/arm64 under QEMU (Docker)
 	"$(CURDIR)/deploy/docker/test-arm64.sh"

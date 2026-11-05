@@ -21,7 +21,7 @@ On a laptop the same layout lives under `./.data/` in the repo (git-ignored).
 
 ## Tables
 
-Schema: `box/migrations/0001_init.sql`, then `0002_m2.sql` and `0003_owner.sql` (M2). Times are
+Schema: `box/migrations/0001_init.sql`, then `0002_m2.sql` and `0003_owner.sql` (M2), and `0004_live_role.sql` (M3). Times are
 Unix milliseconds (UTC).
 
 | Table | Key columns | Notes |
@@ -34,7 +34,7 @@ Unix milliseconds (UTC).
 | `collection_keys` | collection_id, user_id, wrapped_key | One row per member |
 | `items` | id, owner_id, device_id, collection_id, file_key_enc, metadata_enc, dedupe_hash, seq, trashed_at | `seq` drives sync; no stored state (see below) |
 | `blobs` | id, owner_id, size, sha256 (of the ciphertext), stored_at, verified_at | |
-| `item_blobs` | item_id, blob_id, role (original/preview/thumb) | A blob belongs to one item |
+| `item_blobs` | item_id, blob_id, role (original/preview/thumb/live) | A blob belongs to one item; `live` is a Live Photo's paired video ([ADR 0012](decisions/0012-live-photo-blob.md)) |
 | `replicas` | blob_id, target (backup), copied_at, verified_at | Feeds "safe" status |
 | `uploads` | id, user_id, device_id, size, sha256, part_count, created_at, expires_at, blob_id | `sha256` may be null until complete (M2: streaming clients send it then); `blob_id` set once complete, so a retried complete returns the same blob |
 | `upload_parts` | upload_id, n, size | Which parts arrived |

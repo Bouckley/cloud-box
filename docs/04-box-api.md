@@ -12,7 +12,7 @@ Endpoints marked *(Mn)* are not built yet; they arrive in that milestone.
 
 | Method | Path | Purpose |
 |--------|------|---------|
-| GET | `/v1/info` | Public: is the box set up, is setup open (no auth) |
+| GET | `/v1/info` | Public: is the box set up, is setup open, its certificate fingerprint and home-network addresses for the pairing QR (no auth) |
 | POST | `/v1/setup` | First run only, within 10 minutes of a button press: create owner, store wrapped master key |
 | POST | `/v1/auth/challenge` | Get a random challenge for a device |
 | POST | `/v1/auth/verify` | Send the Ed25519 signature; returns a short-lived session token. With `ownerSignature` (owner key, ADR 0010) it is an owner session |

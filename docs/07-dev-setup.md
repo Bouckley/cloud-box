@@ -105,14 +105,23 @@ contains it.
 
 For example: `curl -sk -X POST https://localhost:8443/dev/sim/jobs/replicate`.
 
-Phone app:
+Phone app (ADR 0011; iPhone is the product, the Android emulator is the
+local test bed):
 
 ```
-cd app && npx expo start
+scripts/android-setup.sh            # once: Android SDK, emulator, AVD "cloudbox"
+curl -fsSL https://get.maestro.mobile.dev | bash   # once: Maestro
+npm i -g eas-cli && eas login       # once: EAS builds for the iPhone
+emulator -avd cloudbox &            # start the emulator
+make app-android                    # build and install the debug app on it
+cd app && npx expo start            # Metro, for the app on the emulator or
+                                    # the EAS development build on your iPhone
 ```
 
-Scan the pairing QR from the web app's Box › Add a device (the phone app
-arrives in M3).
+Pair by scanning the QR on the web app's Box › Add a device. The iPhone
+must be on the same Wi-Fi as the laptop, and the box port allowed (above).
+iPhone builds come from EAS (`cd app && eas build -p ios --profile
+development`); there is no local iOS build on Linux.
 
 ## Test
 
@@ -124,6 +133,9 @@ make test        # needs Go and Node: Go tests run twice (with and without
 make test-e2e    # Playwright + axe in Chromium: builds the web app and a
                  # sim boxd, then gives each test its own box
 make test-arm64  # box tests on linux/arm64 under QEMU (Docker)
+make test-app    # phone app unit tests (Jest)
+make test-phone  # Maestro journeys on the running Android emulator;
+                 # FLOWS="e2e-phone/flows/journey-2.yaml" runs one
 ```
 
 The first `make test-e2e` needs a browser:

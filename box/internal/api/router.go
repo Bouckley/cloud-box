@@ -4,6 +4,7 @@ package api
 import (
 	"io"
 	"log/slog"
+	"net"
 	"net/http"
 	"strings"
 
@@ -26,6 +27,14 @@ type Deps struct {
 	Library *library.Service
 	Trash   *trash.Service
 	Status  *status.Service
+
+	// CertDER is the served TLS leaf certificate and Port the port boxd
+	// listens on: /v1/info publishes them for pairing (ADR 0011).
+	// InterfaceAddrs lists this machine's addresses; nil means
+	// net.InterfaceAddrs (tests inject a list).
+	CertDER        []byte
+	Port           int
+	InterfaceAddrs func() ([]net.Addr, error)
 
 	// Sim and Jobs are used only by the dev API, which exists only in
 	// builds with the sim tag.

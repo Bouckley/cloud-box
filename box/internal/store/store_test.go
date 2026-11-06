@@ -4,10 +4,14 @@ import (
 	"context"
 	"database/sql"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"testing/fstest"
+
+	"github.com/Bouckley/cloud-box/box/migrations"
 )
 
 func open(t *testing.T) (*Store, string) {
@@ -157,5 +161,101 @@ func TestSynchronousFull(t *testing.T) {
 	var mode int
 	if err := s.DB().QueryRow("PRAGMA synchronous").Scan(&mode); err != nil || mode != 2 {
 		t.Errorf("synchronous = %d (%v), want 2 (FULL)", mode, err)
+	}
+}
+
+// An M2 database (migrations 0001-0003) with three-role items keeps every
+// item_blobs row through 0004, which rebuilds the table to allow `live`.
+func TestMigration0004KeepsBlobs(t *testing.T) {
+	ctx := context.Background()
+	m2 := fstest.MapFS{}
+	for _, name := range []string{"0001_init.sql", "0002_m2.sql", "0003_owner.sql"} {
+		body, err := migrations.FS.ReadFile(name)
+		if err != nil {
+			t.Fatal(err)
+		}
+		m2[name] = &fstest.MapFile{Data: body}
+	}
+	path := filepath.Join(t.TempDir(), "box.sqlite")
+	old, err := openWith(ctx, path, m2)
+	if err != nil {
+		t.Fatalf("open M2 db: %v", err)
+	}
+	stmts := []string{
+		`INSERT INTO users (id, role, kdf_salt, kdf_ops, kdf_mem, master_key_password, master_key_recovery,
+			identity_public_key, identity_key_enc, dedupe_key_enc, created_at)
+			VALUES ('u1', 'owner', x'00', 2, 1, x'00', x'00', x'00', x'00', x'00', 0)`,
+		`INSERT INTO devices (id, user_id, name_enc, sign_public_key, created_at, last_seen) VALUES ('d1', 'u1', x'00', x'00', 0, 0)`,
+		`INSERT INTO collections (id, owner_id, kind, name_enc, seq, created_at) VALUES ('c1', 'u1', 'album', x'00', 1, 0)`,
+	}
+	for i := range 3 {
+		for _, item := range []string{"i1", "i2"} {
+			stmts = append(stmts, fmt.Sprintf(
+				`INSERT INTO blobs (id, owner_id, size, sha256, stored_at) VALUES ('%s-%d', 'u1', 1, 'h', 0)`, item, i))
+		}
+	}
+	for _, item := range []string{"i1", "i2"} {
+		stmts = append(stmts, fmt.Sprintf(`INSERT INTO items (id, owner_id, device_id, collection_id, file_key_enc,
+			metadata_enc, dedupe_hash, seq, created_at) VALUES ('%s', 'u1', 'd1', 'c1', x'00', x'00', '%s', 1, 0)`, item, item))
+		for i, role := range []string{"original", "preview", "thumb"} {
+			stmts = append(stmts, fmt.Sprintf(
+				`INSERT INTO item_blobs (item_id, blob_id, role) VALUES ('%s', '%s-%d', '%s')`, item, item, i, role))
+		}
+	}
+	for _, q := range stmts {
+		if _, err := old.DB().Exec(q); err != nil {
+			t.Fatalf("%s: %v", q, err)
+		}
+	}
+	if err := old.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	s, err := Open(ctx, path)
+	if err != nil {
+		t.Fatalf("migrate to 0004: %v", err)
+	}
+	defer s.Close()
+	rows, err := s.DB().Query("SELECT item_id, blob_id, role FROM item_blobs ORDER BY item_id, blob_id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for rows.Next() {
+		var a, b, c string
+		if err := rows.Scan(&a, &b, &c); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, a+"/"+b+"/"+c)
+	}
+	rows.Close()
+	want := []string{"i1/i1-0/original", "i1/i1-1/preview", "i1/i1-2/thumb", "i2/i2-0/original", "i2/i2-1/preview", "i2/i2-2/thumb"}
+	if strings.Join(got, ",") != strings.Join(want, ",") {
+		t.Errorf("item_blobs after 0004 = %v, want %v", got, want)
+	}
+
+	// The new role is accepted; an unknown one still is not; the constraints survive.
+	if _, err := s.DB().Exec(`INSERT INTO blobs (id, owner_id, size, sha256, stored_at) VALUES ('l1', 'u1', 1, 'h', 0)`); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.DB().Exec(`INSERT INTO item_blobs (item_id, blob_id, role) VALUES ('i1', 'l1', 'live')`); err != nil {
+		t.Errorf("live role refused: %v", err)
+	}
+	if _, err := s.DB().Exec(`INSERT INTO item_blobs (item_id, blob_id, role) VALUES ('i2', 'l1', 'poster')`); err == nil {
+		t.Error("unknown role accepted")
+	}
+	if _, err := s.DB().Exec(`INSERT INTO item_blobs (item_id, blob_id, role) VALUES ('i2', 'l1', 'live')`); !IsUniqueViolation(err) {
+		t.Errorf("reused blob: err = %v, want unique violation", err)
+	}
+	if _, err := s.DB().Exec(`INSERT INTO item_blobs (item_id, blob_id, role) VALUES ('nope', 'i1-0', 'live')`); err == nil {
+		t.Error("foreign key to items not enforced")
+	}
+	// Deleting an item still cascades to its blobs.
+	if _, err := s.DB().Exec(`DELETE FROM items WHERE id = 'i2'`); err != nil {
+		t.Fatal(err)
+	}
+	var n int
+	if err := s.DB().QueryRow(`SELECT count(*) FROM item_blobs WHERE item_id = 'i2'`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("cascade: %d rows left (%v)", n, err)
 	}
 }

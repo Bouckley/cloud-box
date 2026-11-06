@@ -37,6 +37,12 @@ type Store struct {
 // Open creates the database (and its directory, mode 0700) if needed, sets
 // WAL mode and foreign keys, and applies pending migrations.
 func Open(ctx context.Context, path string) (*Store, error) {
+	return openWith(ctx, path, migrations.FS)
+}
+
+// openWith opens the database and applies the migrations in fsys (tests use
+// it to build a database from an earlier set).
+func openWith(ctx context.Context, path string, fsys fs.FS) (*Store, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return nil, fmt.Errorf("create db dir: %w", err)
 	}
@@ -56,7 +62,7 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	// ever widened, switch those transactions to BEGIN IMMEDIATE first.
 	db.SetMaxOpenConns(1)
 	s := &Store{db: db}
-	if err := s.migrate(ctx); err != nil {
+	if err := s.migrate(ctx, fsys); err != nil {
 		_ = db.Close()
 		return nil, err
 	}
@@ -103,13 +109,13 @@ func IsUniqueViolation(err error) bool {
 	return false
 }
 
-func (s *Store) migrate(ctx context.Context) error {
+func (s *Store) migrate(ctx context.Context, fsys fs.FS) error {
 	if _, err := s.db.ExecContext(ctx, `CREATE TABLE IF NOT EXISTS schema_migrations (
 		version INTEGER PRIMARY KEY, name TEXT NOT NULL, sha256 TEXT NOT NULL,
 		applied_at INTEGER NOT NULL) STRICT`); err != nil {
 		return fmt.Errorf("create schema_migrations: %w", err)
 	}
-	names, err := fs.Glob(migrations.FS, "*.sql")
+	names, err := fs.Glob(fsys, "*.sql")
 	if err != nil {
 		return err
 	}
@@ -119,7 +125,7 @@ func (s *Store) migrate(ctx context.Context) error {
 		if err != nil {
 			return fmt.Errorf("migration %s: name must start with a number", name)
 		}
-		body, err := migrations.FS.ReadFile(name)
+		body, err := fs.ReadFile(fsys, name)
 		if err != nil {
 			return err
 		}

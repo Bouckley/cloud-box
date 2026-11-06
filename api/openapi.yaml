@@ -1257,6 +1257,9 @@ components:
               $ref: '#/components/schemas/Id'
             thumb:
               $ref: '#/components/schemas/Id'
+            live:
+              $ref: '#/components/schemas/Id'
+              description: The paired video of a Live Photo (ADR 0012).
 
     Item:
       type: object

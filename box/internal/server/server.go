@@ -40,6 +40,7 @@ type Server struct {
 	jobs        *jobs.Runner
 	auth        *auth.Service
 	hal         hal.HAL
+	deps        api.Deps
 }
 
 // New prepares the data directory, TLS certificate and database, builds
@@ -99,6 +100,7 @@ func New(cfg config.Config, version string, logger *slog.Logger) (*Server, error
 	deps := api.Deps{
 		Version: version, Logger: logger, Auth: authSvc, Blobs: blobSvc, Library: lib,
 		Trash: trashSvc, Status: st, Sim: hw, Jobs: runner, Web: web.Handler(),
+		CertDER: cert.Certificate[0],
 	}
 
 	return &Server{
@@ -106,9 +108,10 @@ func New(cfg config.Config, version string, logger *slog.Logger) (*Server, error
 		jobs: runner,
 		auth: authSvc,
 		hal:  h,
+		deps: deps,
 		http: &http.Server{
-			Addr:              cfg.Addr,
-			Handler:           api.NewRouter(deps),
+			Addr: cfg.Addr,
+			// Handler is built in Serve, once the listening port is known.
 			TLSConfig:         &tls.Config{Certificates: []tls.Certificate{cert}, MinVersion: tls.VersionTLS13},
 			ReadHeaderTimeout: 10 * time.Second,
 			ReadTimeout:       60 * time.Second,
@@ -129,6 +132,10 @@ func (s *Server) Fingerprint() string { return s.fingerprint }
 // returns nil after a clean shutdown.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
 	defer s.db.Close()
+	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
+		s.deps.Port = tcp.Port
+	}
+	s.http.Handler = api.NewRouter(s.deps)
 	jobsCtx, stopJobs := context.WithCancel(ctx)
 	jobsDone := make(chan struct{})
 	go func() { s.jobs.Run(jobsCtx); close(jobsDone) }()

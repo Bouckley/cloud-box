@@ -64,7 +64,7 @@ func newEnvNoPress(t *testing.T) *env {
 		Light:     func(ctx context.Context) (any, error) { return nil, st.UpdateLight(ctx) },
 	}
 	deps := Deps{Version: "test", Auth: auth.New(db, clock), Blobs: b, Library: lib,
-		Trash: tr, Status: st, Sim: s, Jobs: runner}
+		Trash: tr, Status: st, Sim: s, Jobs: runner, CertDER: []byte("test certificate DER"), Port: 8443}
 	return &env{t: t, db: db, sim: s, dir: dir, deps: deps, router: NewRouter(deps)}
 }
 

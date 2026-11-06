@@ -1,7 +1,12 @@
 package api
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"net"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -67,5 +72,69 @@ func TestSetupNeedsRecoveryKey(t *testing.T) {
 				t.Errorf("setup = %d, want 400: %s", rec.Code, rec.Body)
 			}
 		})
+	}
+}
+
+type pairingInfoJSON struct {
+	CertSha256 string   `json:"certSha256"`
+	Addresses  []string `json:"addresses"`
+}
+
+func TestInfoPairingDetails(t *testing.T) {
+	e := newEnvNoPress(t)
+	rec := e.call(http.MethodGet, "/v1/info", "", nil)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("GET /v1/info = %d: %s", rec.Code, rec.Body)
+	}
+	var got pairingInfoJSON
+	decodeInto(t, rec, &got)
+	sum := sha256.Sum256(e.deps.CertDER)
+	if got.CertSha256 != hex.EncodeToString(sum[:]) {
+		t.Errorf("certSha256 = %q, want SHA-256 of the served DER", got.CertSha256)
+	}
+	if len(got.Addresses) == 0 || got.Addresses[len(got.Addresses)-1] != "cloudbox.local:"+strconv.Itoa(e.deps.Port) {
+		t.Errorf("addresses = %v, want the last to be cloudbox.local:%d", got.Addresses, e.deps.Port)
+	}
+	for _, a := range got.Addresses {
+		if strings.HasPrefix(a, "127.") {
+			t.Errorf("addresses include loopback %q", a)
+		}
+	}
+}
+
+func TestInfoAddressesSkipPublicAndLoopback(t *testing.T) {
+	e := newEnvNoPress(t)
+	cidr := func(s string) net.Addr {
+		ip, n, err := net.ParseCIDR(s)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n.IP = ip
+		return n
+	}
+	e.deps.Port = 8443
+	e.deps.InterfaceAddrs = func() ([]net.Addr, error) {
+		return []net.Addr{
+			cidr("127.0.0.1/8"), cidr("192.168.1.20/24"), cidr("8.8.8.8/24"), cidr("10.0.0.5/8"),
+			cidr("172.16.4.2/12"), cidr("172.32.0.1/16"), cidr("169.254.3.3/16"), cidr("fe80::1/64"),
+			cidr("fd00::1/64"), cidr("192.168.1.20/24"), &net.IPAddr{IP: net.ParseIP("192.168.7.7")},
+		}, nil
+	}
+	e.router = NewRouter(e.deps)
+	rec := e.call(http.MethodGet, "/v1/info", "", nil)
+	var got pairingInfoJSON
+	decodeInto(t, rec, &got)
+	want := "10.0.0.5:8443,172.16.4.2:8443,192.168.1.20:8443,192.168.7.7:8443,cloudbox.local:8443"
+	if strings.Join(got.Addresses, ",") != want {
+		t.Errorf("addresses = %v, want %s", got.Addresses, want)
+	}
+
+	// No interfaces (or an error listing them): the name alone, never a 500.
+	e.deps.InterfaceAddrs = func() ([]net.Addr, error) { return nil, errors.New("boom") }
+	e.router = NewRouter(e.deps)
+	rec = e.call(http.MethodGet, "/v1/info", "", nil)
+	decodeInto(t, rec, &got)
+	if rec.Code != http.StatusOK || strings.Join(got.Addresses, ",") != "cloudbox.local:8443" {
+		t.Errorf("on error: %d %v", rec.Code, got.Addresses)
 	}
 }

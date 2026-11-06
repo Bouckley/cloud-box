@@ -744,6 +744,8 @@ export interface components {
         original: components['schemas']['Id'];
         preview?: components['schemas']['Id'];
         thumb?: components['schemas']['Id'];
+        /** @description The paired video of a Live Photo (ADR 0012). */
+        live?: components['schemas']['Id'];
       };
     };
     Item: {

@@ -94,6 +94,7 @@ func (h *handlers) createItem(w http.ResponseWriter, r *http.Request, sess auth.
 			Original string  `json:"original"`
 			Preview  *string `json:"preview"`
 			Thumb    *string `json:"thumb"`
+			Live     *string `json:"live"`
 		} `json:"blobs"`
 	}
 	if !readJSON(w, r, &req) {
@@ -105,6 +106,9 @@ func (h *handlers) createItem(w http.ResponseWriter, r *http.Request, sess auth.
 	}
 	if req.Blobs.Thumb != nil {
 		blobs = append(blobs, library.ItemBlob{Role: "thumb", BlobID: *req.Blobs.Thumb})
+	}
+	if req.Blobs.Live != nil {
+		blobs = append(blobs, library.ItemBlob{Role: "live", BlobID: *req.Blobs.Live})
 	}
 	switch {
 	case !validID(req.ID) || !validID(req.CollectionID):

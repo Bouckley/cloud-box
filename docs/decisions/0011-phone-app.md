@@ -34,7 +34,12 @@ Several things the web never needed have to be decided.
   import that names `./sodium.ts`, so the app's `metro.config.js` redirects
   that one file. react-native-libsodium takes AEAD associated data only as a
   string; ours is always printable ASCII (ADR 0003), so the binding passes it
-  as a string and refuses anything else. Vitest runs every vector through
+  as a string and refuses anything else. The same patch fixes the iOS module
+  for React Native 0.88, which removed `RCTCxxBridge`: `Libsodium` becomes a
+  TurboModule (an `ObjCInteropTurboModule` over its existing methods) and
+  installs the JSI functions in `installJSIBindingsWithRuntime:callInvoker:`,
+  which React Native calls when JavaScript first reads
+  `NativeModules.Libsodium`; `install()` is kept as a no-op. Vitest runs every vector through
   `sodium.native.ts` over a fake of the library; an E2E-only screen in the
   app runs every crypto vector on the device.
 - **Pinned HTTPS.** Browsers cannot pin the box's self-signed certificate;

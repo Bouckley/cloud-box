@@ -1,7 +1,7 @@
 diff --git a/cpp/react-native-libsodium.cpp b/cpp/react-native-libsodium.cpp
 index a97e74b23936377c8279bf99defe4389d8e0ff8e..a5c677807e512a98a69c211420c40797b52ef6e7 100644
 --- a/cpp/react-native-libsodium.cpp
-+++ b/cpp/react-native-libsodium.cpp	
++++ b/cpp/react-native-libsodium.cpp
 @@ -183,6 +183,305 @@ namespace ReactNativeLibsodium
          }
      }
@@ -316,3 +316,71 @@ index a97e74b23936377c8279bf99defe4389d8e0ff8e..a5c677807e512a98a69c211420c40797
 +        installCloudboxAdditions(jsiRuntime);
      }
  } // namespace ReactNativeLibsodium
+diff --git a/ios/Libsodium.h b/ios/Libsodium.h
+index 53c0ab41b3a0dd3f9e70c4a6bf4bdce98c7ea407..619f8348e64786696d793534f2d341b623e2b607 100644
+--- a/ios/Libsodium.h
++++ b/ios/Libsodium.h
+@@ -1,9 +1,11 @@
+ #import "react-native-libsodium.h"
+ #import <React/RCTBridgeModule.h>
++#import <ReactCommon/RCTTurboModule.h>
++#import <ReactCommon/RCTTurboModuleWithJSIBindings.h>
+ #import "sodium.h"
+ 
+-@interface Libsodium : NSObject <RCTBridgeModule>
+-
+-@property(nonatomic, assign) BOOL setBridgeOnMainQueue;
++// Cloud Box patch (ADR 0011): React Native 0.88 removed RCTCxxBridge, so the
++// module gets the JS runtime through RCTTurboModuleWithJSIBindings instead.
++@interface Libsodium : NSObject <RCTBridgeModule, RCTTurboModule, RCTTurboModuleWithJSIBindings>
+ 
+ @end
+diff --git a/ios/Libsodium.mm b/ios/Libsodium.mm
+index fbc745de0b351ca6193930a5682e5fa44589e8bf..5be7983a44f5c27effa01eb03ed621dab0912b43 100644
+--- a/ios/Libsodium.mm
++++ b/ios/Libsodium.mm
+@@ -1,26 +1,31 @@
+ #import "Libsodium.h"
+-#import <React/RCTBridge+Private.h>
+-#import <React/RCTUtils.h>
+ #import <React/RCTLog.h>
+-#import "react-native-libsodium.h"
++#import <ReactCommon/RCTInteropTurboModule.h>
+ 
+ @implementation Libsodium
+ 
+-@synthesize bridge=_bridge;
+-
+ RCT_EXPORT_MODULE()
+ 
+-RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
++// Expose the RCT_EXPORT methods below through the interop TurboModule. Being a
++// TurboModule is what makes React Native call installJSIBindings below.
++- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
++    (const facebook::react::ObjCTurboModule::InitParams &)params
++{
++  return std::make_shared<facebook::react::ObjCInteropTurboModule>(params);
++}
+ 
++// Runs on the JS thread when JavaScript first reads NativeModules.Libsodium,
++// before that read returns, so the jsi_* globals exist before install().
++- (void)installJSIBindingsWithRuntime:(facebook::jsi::Runtime &)runtime
++                          callInvoker:(const std::shared_ptr<facebook::react::CallInvoker> &)callInvoker
++{
+   RCTLogInfo(@"installing libsodium");
+-  RCTCxxBridge *cxxBridge = (RCTCxxBridge *)self.bridge;
+-  if (!cxxBridge.runtime) {
+-    RCTLogInfo(@"libsodium install failure: no cxx bridge runtime");
+-    return nil;
+-  }
++  ReactNativeLibsodium::installLibsodium(runtime);
++}
+ 
+-  RCTLogInfo(@"calling installLibsodium with cxx bridge runtime");
+-  ReactNativeLibsodium::installLibsodium(*(facebook::jsi::Runtime *)cxxBridge.runtime);
++// Kept because the JavaScript side calls it; the bindings are already installed.
++RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install)
++{
+   return nil;
+ }
+ 

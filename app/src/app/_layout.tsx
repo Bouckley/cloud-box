@@ -9,13 +9,25 @@ import { color } from '@/theme/tokens';
 // overnight backup, before any screen renders.
 registerBackupTask(phoneDeps);
 
+// The viewer opens over Photos, even when it is the first screen opened.
+export const unstable_settings = { anchor: '(tabs)' };
+
 export default function RootLayout() {
   return (
     <SessionProvider>
       <StatusBar style="dark" />
       <Stack
         screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
-      />
+      >
+        <Stack.Screen
+          name="photo/[id]"
+          options={{
+            presentation: 'fullScreenModal',
+            animation: 'fade',
+            contentStyle: { backgroundColor: '#000000' },
+          }}
+        />
+      </Stack>
     </SessionProvider>
   );
 }

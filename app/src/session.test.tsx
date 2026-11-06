@@ -255,12 +255,15 @@ describe('session', () => {
       Object.assign(d, { backup, autoBackup: jest.fn(async () => on) });
       return { d, box, handle, backup, saved };
     }
-    let appState: ((s: AppStateStatus) => void) | null;
+    // Every listener the session registers hears each change.
+    let listeners: Set<(s: AppStateStatus) => void>;
+    const appState = (s: AppStateStatus) => listeners.forEach((fn) => fn(s));
     beforeEach(() => {
-      appState = null;
+      listeners = new Set();
       jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, fn) => {
-        appState = fn as (s: AppStateStatus) => void;
-        return { remove: () => (appState = null) } as never;
+        const f = fn as (s: AppStateStatus) => void;
+        listeners.add(f);
+        return { remove: () => listeners.delete(f) } as never;
       });
     });
     afterEach(() => jest.restoreAllMocks());
@@ -288,9 +291,9 @@ describe('session', () => {
       });
       await start(t.d);
       await waitFor(() => expect(t.handle.run).toHaveBeenCalledTimes(1));
-      await act(async () => appState!('background'));
+      await act(async () => appState('background'));
       expect(signals[0]!.aborted).toBe(true);
-      await act(async () => appState!('active'));
+      await act(async () => appState('active'));
       await waitFor(() => expect(t.handle.run).toHaveBeenCalledTimes(2));
       expect(signals[1]!.aborted).toBe(false);
     });
@@ -312,6 +315,50 @@ describe('session', () => {
       await waitFor(() => expect(result.current.backup).toBe(t.handle));
       await act(async () => result.current.backUpNow());
       expect(t.handle.run).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('status', () => {
+    const STATUS = { safe: true, items: {}, warnings: [] };
+    afterEach(() => {
+      jest.useRealTimers();
+      jest.restoreAllMocks();
+    });
+
+    it('asks the box on open and every 30 s while the app is in front', async () => {
+      jest.useFakeTimers();
+      let handler: ((s: string) => void) | null = null;
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, fn) => {
+        handler = fn as (s: string) => void;
+        return { remove: () => {} } as never;
+      });
+      const status = jest.fn(async () => STATUS);
+      const box = fakeBox({ resume: jest.fn(async () => ({ ...UNLOCKED, status })) });
+      const { d } = deps(box, SAVED);
+      const { result } = await start(d);
+      await waitFor(() =>
+        expect(result.current.banner).toEqual({ kind: 'status', status: STATUS }),
+      );
+      expect(status).toHaveBeenCalledTimes(1);
+      await act(async () => jest.advanceTimersByTime(30_000));
+      expect(status).toHaveBeenCalledTimes(2);
+      await act(async () => handler!('background'));
+      await act(async () => jest.advanceTimersByTime(90_000));
+      expect(status).toHaveBeenCalledTimes(2);
+      await act(async () => handler!('active'));
+      expect(status).toHaveBeenCalledTimes(3);
+    });
+
+    it("a box that doesn't answer: the banner says so; checking before the first answer", async () => {
+      let fail: (e: unknown) => void = () => {};
+      const status = jest.fn(() => new Promise((_r, reject) => (fail = reject)));
+      const box = fakeBox({ resume: jest.fn(async () => ({ ...UNLOCKED, status })) });
+      const { d } = deps(box, SAVED);
+      const { result } = await start(d);
+      await waitFor(() => expect(status).toHaveBeenCalled());
+      expect(result.current.banner).toEqual({ kind: 'checking' });
+      await act(async () => fail(new ClientError('box_unreachable')));
+      expect(result.current.banner).toEqual({ kind: 'unreachable' });
     });
   });
 });

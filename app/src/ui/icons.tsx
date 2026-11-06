@@ -43,3 +43,87 @@ export const BoxIcon = (p: IconProps) => (
     <Path d="M8 17h2" />
   </Icon>
 );
+
+const SHIELD = 'M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z';
+
+/** Safe: a shield with a tick. */
+export const ShieldCheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d={SHIELD} />
+    <Path d="M8.5 12l2.5 2.5 4.5-5" />
+  </Icon>
+);
+
+/** Checking: a shield with a clock hand. */
+export const ShieldClockIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d={SHIELD} />
+    <Path d="M12 8.5V12l2.5 1.5" />
+  </Icon>
+);
+
+/** Copying to the backup drive: a shield with arrows going round. */
+export const ShieldSyncIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d={SHIELD} />
+    <Path d="M9 11.5a3 3 0 0 1 5.2-1.6L15 11" />
+    <Path d="M15 8.5V11h-2.5" />
+    <Path d="M15 13a3 3 0 0 1-5.2 1.6L9 14" />
+    <Path d="M9 16.5V14h2.5" />
+  </Icon>
+);
+
+/** The box doesn't answer: Wi-Fi struck through. */
+export const NoSignalIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M2 8.8a15 15 0 0 1 4.2-2.6" />
+    <Path d="M10.7 5.1A15 15 0 0 1 22 8.8" />
+    <Path d="M5 12.5a10 10 0 0 1 3.3-2" />
+    <Path d="M15.4 10.6A10 10 0 0 1 19 12.5" />
+    <Path d="M8.5 16.1a5 5 0 0 1 7 0" />
+    <Path d="M12 20h.01" />
+    <Path d="M3 3l18 18" />
+  </Icon>
+);
+
+/** A video tile's mark: a filled triangle. */
+export const PlayIcon = ({ size = 16, stroke = '#FFFFFF' }: IconProps) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+  >
+    <Path d="M7 4.5v15l12-7.5z" fill={stroke} />
+  </Svg>
+);
+
+/** Favourite: a heart, filled when on. */
+export const HeartIcon = ({
+  size = 24,
+  stroke = color.ink,
+  filled = false,
+}: IconProps & { filled?: boolean }) => (
+  <Svg
+    width={size}
+    height={size}
+    viewBox="0 0 24 24"
+    fill={filled ? stroke : 'none'}
+    stroke={stroke}
+    strokeWidth={2}
+    strokeLinejoin="round"
+    accessibilityElementsHidden
+    importantForAccessibility="no-hide-descendants"
+  >
+    <Path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" />
+  </Svg>
+);
+
+/** Close: a cross. */
+export const CloseIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M6 6l12 12" />
+    <Path d="M18 6L6 18" />
+  </Icon>
+);

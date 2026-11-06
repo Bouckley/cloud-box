@@ -17,9 +17,13 @@ export const color = {
   safeStrong: '#1F5A41',
   safeTint: '#E6F1EB',
   safeInk: '#1F4A38',
+  /** Secondary text on the safe tint. */
+  safeInk2: '#3F5F51',
   attention: '#E0A33A',
   attentionTint: '#FBF0D9',
   attentionInk: '#3B2800',
+  /** Secondary text on the attention tint. */
+  attentionInk2: '#4A3200',
   attentionStrong: '#8A5A00',
   danger: '#B3261E',
   dangerTint: '#FBE9E7',

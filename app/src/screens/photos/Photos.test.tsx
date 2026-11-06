@@ -1,0 +1,74 @@
+import type { LibrarySnapshot } from '@cloudbox/core';
+import { fireEvent, render, screen } from '@testing-library/react-native';
+import { photo, snap } from '../../../test/photos';
+import type { Thumbs } from '../../thumbs';
+import { PhotosView } from './Photos';
+
+const NOW = new Date('2026-11-03T15:00:00Z');
+const thumbs: Thumbs = { get: async () => null, peek: () => undefined, size: () => 0 };
+
+async function show(snapshot: LibrarySnapshot | null, over = {}) {
+  const props = {
+    snapshot,
+    banner: { kind: 'checking' as const },
+    backup: null,
+    thumbs,
+    now: NOW,
+    onOpen: jest.fn(),
+    onRefresh: jest.fn(),
+    refreshing: false,
+    ...over,
+  };
+  await render(<PhotosView {...props} />);
+  return props;
+}
+
+describe('PhotosView', () => {
+  it('before the first sync: opening, never "No photos"', async () => {
+    await show(null);
+    expect(screen.getByRole('header', { name: 'Photos' })).toBeOnTheScreen();
+    expect(screen.getByText('Opening your photos…')).toBeOnTheScreen();
+    expect(screen.queryByText('No photos yet')).toBeNull();
+  });
+
+  it('an empty library says so, under the banner', async () => {
+    await show(snap([]));
+    expect(screen.getByText('No photos yet')).toBeOnTheScreen();
+    expect(screen.getByTestId('safety-banner')).toBeOnTheScreen();
+  });
+
+  it('photos by day, with the banner counting them and the not-backed-up line', async () => {
+    const status = {
+      safe: true,
+      items: { total: 2, verified: 2, replicated: 2, notYetCopied: 0, trashed: 0 },
+      devices: [],
+      drives: [],
+      lastCopyAt: null,
+      warnings: [],
+    };
+    await show(snap([photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-11-02T10:00:00Z')]), {
+      banner: { kind: 'status', status },
+      backup: { total: 5, done: 3, waiting: null, running: true },
+    });
+    expect(screen.getByText('All 2 photos are safe')).toBeOnTheScreen();
+    expect(screen.getByText("2 photos on this iPhone aren't backed up yet")).toBeOnTheScreen();
+    expect(screen.getAllByRole('imagebutton')).toHaveLength(2);
+  });
+
+  it('Days, Months and Years regroup the timeline', async () => {
+    await show(snap([photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-10-02T10:00:00Z')]));
+    const days = screen.getByRole('tab', { name: 'Days' });
+    expect(days).toBeSelected();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Months' }));
+    expect(screen.getByRole('tab', { name: 'Months' })).toBeSelected();
+    expect(screen.getByRole('header', { name: /^October 2026/ })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('tab', { name: 'Years' }));
+    expect(screen.getByRole('header', { name: /^2026, 2 photos/ })).toBeOnTheScreen();
+  });
+
+  it('a tile opens its photo', async () => {
+    const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
+    await fireEvent.press(screen.getByRole('imagebutton'));
+    expect(p.onOpen).toHaveBeenCalledWith('a');
+  });
+});

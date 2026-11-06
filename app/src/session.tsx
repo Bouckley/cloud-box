@@ -1,4 +1,4 @@
-import { Box, ClientError, type PairLink, type Unlocked } from '@cloudbox/core';
+import { Box, ClientError, type BannerInput, type PairLink, type Unlocked } from '@cloudbox/core';
 import {
   createContext,
   useCallback,
@@ -48,7 +48,14 @@ type SessionValue = {
   backup: BackupHandle | null;
   /** Starts a pass now (as when automatic backup is turned on). */
   backUpNow(): void;
+  /** The safety banner's input: the box's status, asked every 30 s while open. */
+  banner: BannerInput;
+  /** Asks the box for its status now (pull to refresh). */
+  refreshStatus(): Promise<void>;
 };
+
+const STATUS_EVERY_MS = 30_000;
+const CHECKING: BannerInput = { kind: 'checking' };
 
 /** The device name the box shows for a phone; renamable later (Task 14). */
 const DEVICE_NAME = 'iPhone';
@@ -262,6 +269,48 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
     };
   }, [state, unlocked, d, runPass]);
 
+  // The box's status for the banner: on open, every 30 s while the app is
+  // in front, and at once on return (doc 12: the app polls, no live events).
+  const [banner, setBanner] = useState<BannerInput>(CHECKING);
+  const poll = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => {
+    setBanner(CHECKING);
+    if (state !== 'ready' || !unlocked) return;
+    let live = true;
+    let timer: ReturnType<typeof setInterval> | null = null;
+    poll.current = async () => {
+      try {
+        const status = await unlocked.status();
+        if (live) setBanner({ kind: 'status', status });
+      } catch (e) {
+        if (!live) return;
+        if (e instanceof ClientError && e.code === 'revoked') void revoked();
+        else setBanner({ kind: 'unreachable' });
+      }
+    };
+    const startPolling = () => {
+      void poll.current();
+      timer ??= setInterval(() => void poll.current(), STATUS_EVERY_MS);
+    };
+    const stopPolling = () => {
+      if (timer) clearInterval(timer);
+      timer = null;
+    };
+    startPolling();
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'active') startPolling();
+      else if (s === 'background') stopPolling();
+    });
+    return () => {
+      live = false;
+      stopPolling();
+      sub.remove();
+      poll.current = async () => {};
+    };
+  }, [state, unlocked, revoked]);
+
+  const refreshStatus = useCallback(() => poll.current(), []);
+
   const backUpNow = useCallback(() => {
     if (handle.current) runPass(handle.current);
   }, [runPass]);
@@ -272,8 +321,8 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   }, []);
 
   const value = useMemo(
-    () => ({ state, unlocked, pair, retry, backup, backUpNow }),
-    [state, unlocked, pair, retry, backup, backUpNow],
+    () => ({ state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus }),
+    [state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

@@ -6,6 +6,7 @@
     "@cloudbox/core": "workspace:*",
     "@cloudbox/crypto": "workspace:*",
     "@expo/ui": "~58.0.27",
+    "@shopify/flash-list": "2.3.2",
     "expo": "~58.0.23",
     "expo-background-task": "~58.0.12",
     "expo-camera": "~58.0.14",
@@ -39,14 +40,14 @@
     "react-native-worklets": "0.13.0"
   },
   "devDependencies": {
+    "@cloudbox/testbox": "workspace:*",
     "@testing-library/react-native": "^14.1.0",
     "@types/jest": "^30.0.0",
     "@types/react": "~19.3.0",
     "jest": "^30.5.2",
     "jest-expo": "^58.0.14",
     "typescript": "~6.0.3",
-    "whatwg-fetch": "3.6.20",
-    "@cloudbox/testbox": "workspace:*"
+    "whatwg-fetch": "3.6.20"
   },
   "scripts": {
     "start": "expo start",

@@ -159,8 +159,8 @@ export class Box {
       });
       if (ch.response.status === 401) {
         this.#token = null;
-        await this.#device.clear();
         await this.#platform.secrets?.delete(MASTER_SECRET);
+        await this.#device.clear();
         return 'revoked';
       }
       const { challenge } = must(ch);
@@ -332,9 +332,15 @@ export class Box {
         body: { code, device: { id: rec.deviceId, signPublicKey: b64(rec.publicKey) } },
       }),
     );
-    await this.#device.save(rec);
+    await this.#adopt(rec);
     await this.#device.setPendingName(deviceName);
     this.#token = null;
+  }
+
+  /** Saves a new device record; any master remembered for an earlier pairing goes. */
+  async #adopt(rec: DeviceRecord): Promise<void> {
+    await this.#platform.secrets?.delete(MASTER_SECRET);
+    await this.#device.save(rec);
   }
 
   /**
@@ -375,7 +381,7 @@ export class Box {
       must(res);
       break;
     }
-    await this.#device.save(rec);
+    await this.#adopt(rec);
     await this.#device.setPendingName(deviceName);
     this.#token = null;
     return this.unlockWithRecovery(words, newPassword);
@@ -442,6 +448,17 @@ export class Box {
     }
     try {
       const { account, deviceId } = await this.#account();
+      // A master from another account or an earlier pairing cannot open
+      // this account's identity key: forget it, so the next launch asks
+      // for the password instead of failing every time.
+      try {
+        unwrapKey(master, fromB64(account.identityKeyEnc), ad.identityKey(account.id)).fill(0);
+      } catch (e) {
+        if (!(e instanceof CryptoError)) throw e;
+        master.fill(0);
+        await secrets.delete(MASTER_SECRET);
+        return null;
+      }
       return await this.#finishUnlock(account, deviceId, master);
     } catch (e) {
       master.fill(0);
@@ -465,8 +482,8 @@ export class Box {
         .DELETE('/v1/auth/session', { headers: { Authorization: `Bearer ${token}` } })
         .catch(() => {});
     }
-    await this.#device.clear();
     await this.#platform.secrets?.delete(MASTER_SECRET);
+    await this.#device.clear();
   }
 
   async #finishUnlock(account: Account, deviceId: string, master: Uint8Array): Promise<Unlocked> {

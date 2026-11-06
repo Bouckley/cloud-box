@@ -4,8 +4,15 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ready } from '@cloudbox/crypto';
 import { startBoxd, type RunningBox } from '@cloudbox/testbox';
-import { Box, ClientError, noMedia, type Platform, type SourceFile } from '../src/index.ts';
-import { memoryStore, nodePlatform } from '../src/testing.ts';
+import {
+  Box,
+  ClientError,
+  noMedia,
+  type KeyValueStore,
+  type Platform,
+  type SourceFile,
+} from '../src/index.ts';
+import { nodePlatform } from '../src/testing.ts';
 import { PASSWORD, setUpOwner } from './helpers.ts';
 
 let box: RunningBox;
@@ -27,9 +34,25 @@ function file(name: string, bytes: Uint8Array, type: string): SourceFile {
   };
 }
 
+/**
+ * A store that keeps only what survives JSON, like the phone's Keychain
+ * store (expo-secure-store holds strings): a Uint8Array would come back as
+ * a plain object.
+ */
+function jsonStore(): KeyValueStore {
+  const m = new Map<string, string>();
+  return {
+    get: async (k) => (m.has(k) ? JSON.parse(m.get(k)!) : undefined),
+    set: async (k, v) => void m.set(k, JSON.stringify(v)),
+    delete: async (k) => void m.delete(k),
+  };
+}
+
 /** A phone: libsodium device keys and a Keychain-like secrets store. */
 function phonePlatform(): Platform {
-  return nodePlatform(box.fetch, { deviceKeys: 'sodium', secrets: memoryStore() });
+  const p = nodePlatform(box.fetch, { deviceKeys: 'sodium', secrets: jsonStore() });
+  p.store = jsonStore();
+  return p;
 }
 
 /** Sets up an owner on a laptop, then pairs a phone and unlocks it once with the password. */
@@ -85,6 +108,32 @@ describe('remembered keys', () => {
     await expect(Box.connect(box.baseUrl, p).resume()).resolves.toBeNull();
   });
 
+  it('pairing again forgets the old master: resume returns null, not an error', async () => {
+    const { owner, p, first } = await pairedPhone();
+    first.lock();
+    const { code } = await owner.me.createPairingCode();
+    await Box.connect(box.baseUrl, p).pair(code, 'iPhone again');
+    expect(await p.secrets!.get('master')).toBeUndefined();
+    await expect(Box.connect(box.baseUrl, p).resume()).resolves.toBeNull();
+  });
+
+  it("a master that is not this account's is forgotten: resume returns null", async () => {
+    const { p, first } = await pairedPhone();
+    first.lock();
+    await p.secrets!.set('master', Buffer.from(new Uint8Array(32).fill(9)).toString('base64'));
+    await expect(Box.connect(box.baseUrl, p).resume()).resolves.toBeNull();
+    expect(await p.secrets!.get('master')).toBeUndefined();
+    // The device itself still works with the password.
+    await expect(Box.connect(box.baseUrl, p).unlock(PASSWORD)).resolves.toBeTruthy();
+  });
+
+  it('a damaged device record reads as not paired', async () => {
+    const { p } = await pairedPhone();
+    await p.secrets!.set('device', { kind: 'sodium', deviceId: 'x', publicKey: 1, secretKey: {} });
+    await expect(Box.connect(box.baseUrl, p).login()).resolves.toBe('not_paired');
+    await expect(Box.connect(box.baseUrl, p).resume()).resolves.toBeNull();
+  });
+
   it('forget wipes both', async () => {
     const { p, phone } = await pairedPhone();
     await phone.forget();
@@ -100,10 +149,9 @@ describe('sodium device keys', () => {
     const { p, phone } = await pairedPhone();
     // Kept with the secrets (the Keychain), not the ordinary store.
     expect(await p.store.get('device')).toBeUndefined();
-    const rec = (await p.secrets!.get('device')) as { kind: string; secretKey: Uint8Array };
+    const rec = (await p.secrets!.get('device')) as { kind: string; secretKey: string };
     expect(rec.kind).toBe('sodium');
-    expect(rec.secretKey).toBeInstanceOf(Uint8Array);
-    expect(rec.secretKey.length).toBe(64);
+    expect(Buffer.from(rec.secretKey, 'base64').length).toBe(64);
     await expect(phone.login()).resolves.toBe('ok');
     await expect(Box.connect(box.baseUrl, p).login()).resolves.toBe('ok');
   });
@@ -131,6 +179,37 @@ describe('phone uploads', () => {
     // The video is bound to its role: read as the original, it fails.
     const swapped = { ...item, blobs: { ...item.blobs, original: item.blobs.live! } };
     await expect(me.library.readBlob(swapped, 'original')).rejects.toThrow();
+  });
+
+  it('a still the box already has, sent with a video, says the video is missing', async () => {
+    const { first: me } = await pairedPhone();
+    const roots = me.library.roots().photos;
+    await me.library.upload(file('IMG_0003.HEIC', still, 'image/heic'), roots, noMedia);
+    const r = await me.library.upload(file('IMG_0003.HEIC', still, 'image/heic'), roots, noMedia, {
+      live: file('IMG_0003.MOV', motion, 'video/quicktime'),
+    });
+    expect(r).toMatchObject({ kind: 'duplicate', missingLive: true });
+    // Without a video, a duplicate is just a duplicate.
+    const plain = await me.library.upload(
+      file('IMG_0003.HEIC', still, 'image/heic'),
+      roots,
+      noMedia,
+    );
+    expect(plain).toMatchObject({ kind: 'duplicate' });
+    expect('missingLive' in plain).toBe(false);
+  });
+
+  it('a Live Photo the box already has whole is a plain duplicate', async () => {
+    const { first: me } = await pairedPhone();
+    const roots = me.library.roots().photos;
+    const send = () =>
+      me.library.upload(file('IMG_0004.HEIC', still, 'image/heic'), roots, noMedia, {
+        live: file('IMG_0004.MOV', motion, 'video/quicktime'),
+      });
+    expect((await send()).kind).toBe('uploaded');
+    const again = await send();
+    expect(again.kind).toBe('duplicate');
+    expect('missingLive' in again).toBe(false);
   });
 
   it('upload as favourite', async () => {

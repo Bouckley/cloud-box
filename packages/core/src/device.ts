@@ -1,5 +1,6 @@
 import { generateSigningKeyPair, newId, sign as sodiumSign } from '@cloudbox/crypto';
 import type { KeyValueStore } from './platform.ts';
+import { b64, fromB64 } from './transport.ts';
 
 const STORE_KEY = 'device';
 const ED25519 = { name: 'Ed25519' } as const;
@@ -23,9 +24,42 @@ export type DeviceRecord = {
   pendingName?: string;
 } & ({ kind: 'webcrypto'; keyPair: CryptoKeyPair } | { kind: 'sodium'; secretKey: Uint8Array });
 
+// A sodium record is kept as base64 strings: the phone's Keychain store
+// holds JSON, where a Uint8Array would not survive. A WebCrypto record holds
+// a CryptoKeyPair, which IndexedDB stores as is.
 type Stored =
   | { kind?: 'webcrypto'; deviceId: string; publicKey: Uint8Array; keyPair: CryptoKeyPair }
-  | { kind: 'sodium'; deviceId: string; publicKey: Uint8Array; secretKey: Uint8Array };
+  | { kind: 'sodium'; deviceId: string; publicKey: string; secretKey: string };
+
+const ID = /^[0-9a-f]{32}$/;
+
+function bytes(v: unknown, length: number): Uint8Array | null {
+  if (typeof v !== 'string') return null;
+  try {
+    const b = fromB64(v);
+    return b.length === length ? b : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The stored record, or null when it is missing or damaged (then: not paired). */
+function parse(v: unknown): DeviceRecord | null {
+  if (typeof v !== 'object' || v === null) return null;
+  const r = v as Record<string, unknown>;
+  if (typeof r.deviceId !== 'string' || !ID.test(r.deviceId)) return null;
+  if (r.kind === 'sodium') {
+    const publicKey = bytes(r.publicKey, 32);
+    const secretKey = bytes(r.secretKey, 64);
+    if (!publicKey || !secretKey) return null;
+    return { kind: 'sodium', deviceId: r.deviceId, publicKey, secretKey };
+  }
+  // Records from before M3 have no kind: they are WebCrypto keys.
+  if (r.kind !== undefined && r.kind !== 'webcrypto') return null;
+  const kp = r.keyPair as CryptoKeyPair | undefined;
+  if (!(r.publicKey instanceof Uint8Array) || !kp?.privateKey) return null;
+  return { kind: 'webcrypto', deviceId: r.deviceId, publicKey: r.publicKey, keyPair: kp };
+}
 
 export class DeviceKeys {
   readonly #store: KeyValueStore;
@@ -38,23 +72,8 @@ export class DeviceKeys {
   }
 
   async load(): Promise<DeviceRecord | null> {
-    const stored = (await this.#store.get(STORE_KEY)) as Stored | undefined;
-    if (!stored) return null;
-    // Records from before M3 have no kind: they are WebCrypto keys.
-    const rec: DeviceRecord =
-      stored.kind === 'sodium'
-        ? {
-            kind: 'sodium',
-            deviceId: stored.deviceId,
-            publicKey: stored.publicKey,
-            secretKey: stored.secretKey,
-          }
-        : {
-            kind: 'webcrypto',
-            deviceId: stored.deviceId,
-            publicKey: stored.publicKey,
-            keyPair: stored.keyPair,
-          };
+    const rec = parse(await this.#store.get(STORE_KEY));
+    if (!rec) return null;
     const name = pendingNames.get(this.#store);
     if (name !== undefined) rec.pendingName = name;
     return rec;
@@ -90,8 +109,8 @@ export class DeviceKeys {
         ? {
             kind: 'sodium',
             deviceId: rec.deviceId,
-            publicKey: rec.publicKey,
-            secretKey: rec.secretKey,
+            publicKey: b64(rec.publicKey),
+            secretKey: b64(rec.secretKey),
           }
         : {
             kind: 'webcrypto',

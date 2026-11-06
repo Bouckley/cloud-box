@@ -41,7 +41,18 @@ export const noMedia: MediaAdapter = {
 };
 
 export type UploadResult =
-  { kind: 'uploaded'; itemId: string } | { kind: 'duplicate'; itemId: string; trashed: boolean };
+  | { kind: 'uploaded'; itemId: string }
+  | {
+      kind: 'duplicate';
+      itemId: string;
+      trashed: boolean;
+      /**
+       * Set when a Live Photo's video was given but the box already had the
+       * still (from the web, say): the video was not stored, so the photo is
+       * not fully backed up and must not be removed from the phone (ADR 0012).
+       */
+      missingLive?: true;
+    };
 
 export type UploadOptions = {
   /** Encrypted bytes of the original sent so far, and in all. */
@@ -312,11 +323,13 @@ export async function uploadFile(
   if (!Number.isSafeInteger(f.size) || f.size < 0) throw changed();
   const live = options.live;
   if (live && (!Number.isSafeInteger(live.size) || live.size < 0)) throw changed();
+  const withLive = (r: UploadResult): UploadResult =>
+    live && r.kind === 'duplicate' ? { ...r, missingLive: true } : r;
 
   const dedupeHash = await dedupePass(f, ctx.dedupeKey, o);
   checkAbort(o);
   const dup = await lookup(api, dedupeHash, o);
-  if (dup) return dup;
+  if (dup) return withLive(dup);
 
   const info = await describe(media, f);
   const itemId = newId();
@@ -394,7 +407,7 @@ export async function uploadFile(
       // Another device stored the same file meanwhile.
       if (e instanceof BoxError && e.code === 'already_stored') {
         const hit = await lookup(api, dedupeHash, o);
-        if (hit) return hit;
+        if (hit) return withLive(hit);
       }
       throw e;
     });

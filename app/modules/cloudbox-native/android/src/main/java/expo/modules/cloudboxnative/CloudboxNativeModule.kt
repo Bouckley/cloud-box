@@ -30,7 +30,6 @@ class RequestRecord : Record {
   @Field var url: String = ""
   @Field var method: String = "GET"
   @Field var headers: Map<String, String> = emptyMap()
-  @Field var body: ByteArray? = null
   @Field var certSha256: String = ""
   @Field var timeoutMs: Double = 60_000.0
 }
@@ -111,12 +110,14 @@ class CloudboxNativeModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("CloudboxNative")
 
-    AsyncFunction("request") { r: RequestRecord, promise: Promise ->
+    // The body is its own argument: a Uint8Array converts to ByteArray only
+    // as an argument (JSI), not inside a record (bridge map).
+    AsyncFunction("request") { r: RequestRecord, bytes: ByteArray?, promise: Promise ->
       val request = try {
         if (!PIN.matches(r.certSha256)) throw IllegalArgumentException("pin")
         if (!r.url.startsWith("https://")) throw IllegalArgumentException("scheme")
         val method = r.method.uppercase()
-        val body = r.body?.toRequestBody(null)
+        val body = bytes?.toRequestBody(null)
           ?: if (method in BODY_METHODS) ByteArray(0).toRequestBody(null) else null
         val headers = Headers.Builder().apply { r.headers.forEach { (k, v) -> add(k, v) } }.build()
         Request.Builder().url(r.url).method(method, body).headers(headers)

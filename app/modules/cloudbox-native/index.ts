@@ -23,7 +23,9 @@ export type NativeResponse = {
 };
 
 type CloudboxNative = {
-  request(r: NativeRequest): Promise<NativeResponse>;
+  // The body is its own argument: Expo converts a Uint8Array to ByteArray
+  // (Android) or Data (iOS) only as an argument, not nested in a record.
+  request(r: Omit<NativeRequest, 'body'>, body: Uint8Array | null): Promise<NativeResponse>;
 };
 
 let mod: CloudboxNative | null = null;
@@ -35,5 +37,6 @@ let mod: CloudboxNative | null = null;
  */
 export function request(r: NativeRequest): Promise<NativeResponse> {
   mod ??= requireNativeModule<CloudboxNative>('CloudboxNative');
-  return mod.request(r);
+  const { body, ...rest } = r;
+  return mod.request(rest, body ?? null);
 }

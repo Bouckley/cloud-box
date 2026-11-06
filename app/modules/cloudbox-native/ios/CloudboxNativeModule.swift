@@ -10,7 +10,6 @@ struct RequestRecord: Record {
   @Field var url: String = ""
   @Field var method: String = "GET"
   @Field var headers: [String: String] = [:]
-  @Field var body: Data? = nil
   @Field var certSha256: String = ""
   @Field var timeoutMs: Double = 60_000
 }
@@ -146,7 +145,9 @@ public class CloudboxNativeModule: Module {
   public func definition() -> ModuleDefinition {
     Name("CloudboxNative")
 
-    AsyncFunction("request") { (r: RequestRecord, promise: Promise) in
+    // The body is its own argument: a Uint8Array converts to Data only as an
+    // argument, not inside a record.
+    AsyncFunction("request") { (r: RequestRecord, body: Data?, promise: Promise) in
       guard isPin(r.certSha256), let url = URL(string: r.url), url.scheme == "https" else {
         promise.reject("ERR_REQUEST", "invalid request")
         return
@@ -156,7 +157,7 @@ public class CloudboxNativeModule: Module {
         url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: min(idleTimeout, timeout))
       req.httpMethod = r.method.uppercased()
       for (k, v) in r.headers { req.setValue(v, forHTTPHeaderField: k) }
-      req.httpBody = r.body
+      req.httpBody = body
       req.httpShouldHandleCookies = false
 
       let session = sessions.session(pin: r.certSha256, timeout: timeout)

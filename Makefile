@@ -9,7 +9,7 @@ DATA_DIR := $(CURDIR)/.data
 DIST_DIR := $(CURDIR)/dist
 VERSION  ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: help dev web test test-e2e test-arm64 build-pi reset-dev lint generate check-generated app-android test-app test-phone
+.PHONY: help dev web test test-e2e test-arm64 build-pi reset-dev lint generate check-generated app-android test-app apk-e2e test-phone
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-16s %s\n", $$1, $$2}'
@@ -30,13 +30,20 @@ test-e2e: ## Playwright + axe web tests (Chromium; builds the web app and a sim 
 	pnpm --filter @cloudbox/e2e test:e2e
 
 app-android: ## Build and install the phone app (debug) on the running Android emulator
-	@echo "app-android arrives in M3 Task 5"
+	cd app && npx expo run:android --variant debug
 
-test-app: ## Phone app unit tests (Jest)
-	@echo "test-app arrives in M3 Task 5"
+test-app: ## Phone app unit tests (Jest; also part of make test)
+	pnpm --filter app test
 
-test-phone: ## Maestro phone journeys on the Android emulator (FLOWS="e2e-phone/flows/x.yaml ...")
-	@echo "test-phone arrives in M3 Task 5"
+apk-e2e: ## Build the E2E release APK (x86_64, EXPO_PUBLIC_E2E=1) that test-phone installs
+	cd app && EXPO_PUBLIC_E2E=1 npx expo prebuild -p android --no-install
+	cd app/android && EXPO_PUBLIC_E2E=1 NODE_ENV=production ./gradlew assembleRelease -PreactNativeArchitectures=x86_64
+
+FLOWS ?= e2e-phone/flows/smoke.yaml
+APK ?= app/android/app/build/outputs/apk/release/app-release.apk
+
+test-phone: ## Maestro phone journeys on the running Android emulator (FLOWS="e2e-phone/flows/x.yaml ...", APK=...)
+	pnpm --filter e2e-phone start --platform android --apk "$(APK)" --flows $(foreach f,$(FLOWS),"$(f)")
 
 test-arm64: ## Go tests on linux/arm64 under QEMU (Docker)
 	"$(CURDIR)/deploy/docker/test-arm64.sh"

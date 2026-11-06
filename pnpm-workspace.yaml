@@ -2,8 +2,12 @@ packages:
   - packages/*
   - web
   - e2e
+  - app
+  - e2e-phone
 
 allowBuilds:
+  # Prebuilt binaries come as optional dependencies; no source build needed.
+  '@parcel/watcher': false
   react-native-libsodium: true
 
 patchedDependencies:

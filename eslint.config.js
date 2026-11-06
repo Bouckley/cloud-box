@@ -14,9 +14,19 @@ export default tseslint.config(
       'e2e/.cache/**',
       'e2e/playwright-report/**',
       'e2e/test-results/**',
+      'app/android/**',
+      'app/ios/**',
+      'app/.expo/**',
+      'app/expo-env.d.ts',
     ],
   },
   ...tseslint.configs.recommended,
+  {
+    // The phone app's Metro and Jest configs are CommonJS, run by Node.
+    files: ['app/*.js'],
+    languageOptions: { sourceType: 'commonjs', globals: { ...globals.node } },
+    rules: { '@typescript-eslint/no-require-imports': 'off' },
+  },
   {
     files: ['web/**/*.{ts,tsx}'],
     ...react.configs.flat.recommended,

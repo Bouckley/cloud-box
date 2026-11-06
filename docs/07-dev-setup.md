@@ -110,7 +110,9 @@ local test bed):
 
 ```
 scripts/android-setup.sh            # once: Android SDK, emulator, AVD "cloudbox"
-curl -fsSL https://get.maestro.mobile.dev | bash   # once: Maestro
+curl -fsSL https://get.maestro.mobile.dev | bash   # once: Maestro (2.12 or later)
+export JAVA_HOME=$HOME/.local/share/jdk-17          # in ~/.bashrc: Maestro and
+export PATH=$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH # Gradle need the JDK
 npm i -g eas-cli && eas login       # once: EAS builds for the iPhone
 emulator -avd cloudbox &            # start the emulator
 make app-android                    # build and install the debug app on it
@@ -134,6 +136,7 @@ make test-e2e    # Playwright + axe in Chromium: builds the web app and a
                  # sim boxd, then gives each test its own box
 make test-arm64  # box tests on linux/arm64 under QEMU (Docker)
 make test-app    # phone app unit tests (Jest)
+make apk-e2e     # once per app change: the E2E release APK (x86_64)
 make test-phone  # Maestro journeys on the running Android emulator;
                  # FLOWS="e2e-phone/flows/journey-2.yaml" runs one
 ```

@@ -1,0 +1,54 @@
+import type { ConfigContext, ExpoConfig } from 'expo/config';
+
+// iPhone is the product; Android exists only as the local test bed (ADR 0011).
+// Permission strings come from the M3 Copy table (docs/plans/M3.md).
+export default ({ config }: ConfigContext): ExpoConfig => ({
+  ...config,
+  name: 'Cloud Box',
+  slug: 'cloud-box',
+  version: '0.3.0',
+  orientation: 'portrait',
+  icon: './assets/images/icon.png',
+  scheme: 'cloudbox',
+  userInterfaceStyle: 'light',
+  ios: {
+    bundleIdentifier: 'com.bouckley.cloudbox',
+    supportsTablet: false,
+    infoPlist: {
+      NSCameraUsageDescription:
+        'Cloud Box uses the camera only to scan the code from your computer.',
+      NSPhotoLibraryUsageDescription:
+        'Cloud Box backs up your photos and videos to your own box at home.',
+      NSLocalNetworkUsageDescription: 'Cloud Box looks for your box on your home Wi-Fi.',
+      NSBonjourServices: ['_https._tcp'],
+      UIBackgroundModes: ['fetch', 'processing'],
+      BGTaskSchedulerPermittedIdentifiers: ['com.expo.modules.backgroundtask.processing'],
+      ITSAppUsesNonExemptEncryption: false,
+    },
+  },
+  android: {
+    package: 'com.bouckley.cloudbox',
+    adaptiveIcon: {
+      backgroundColor: '#E6F1EB',
+      foregroundImage: './assets/images/android-icon-foreground.png',
+      backgroundImage: './assets/images/android-icon-background.png',
+      monochromeImage: './assets/images/android-icon-monochrome.png',
+    },
+    predictiveBackGestureEnabled: false,
+  },
+  plugins: [
+    'expo-router',
+    [
+      'expo-splash-screen',
+      { backgroundColor: '#F4F4F1', image: './assets/images/splash-icon.png', imageWidth: 76 },
+    ],
+    'expo-secure-store',
+    'react-native-libsodium',
+  ],
+  experiments: { typedRoutes: true, reactCompiler: true },
+  owner: 'bouckley',
+  extra: {
+    e2e: process.env.EXPO_PUBLIC_E2E === '1',
+    eas: { projectId: '2e603855-d1e3-4e96-8571-f2c976e95903' },
+  },
+});

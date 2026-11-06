@@ -27,11 +27,12 @@ export type RunningBox = {
 /**
  * Test helper: a real boxd with simulated hardware, for contract and core tests.
  *
- * Builds boxd with the sim tag into a temp dir, starts it on a free port with
+ * Builds boxd with the sim tag into a temp dir, starts it on a free port (or
+ * o.addr, which must be on 127.0.0.1) with
  * a data dir whose path has a space, and returns a fetch that trusts only the
  * certificate boxd wrote.
  */
-export async function startBoxd(): Promise<RunningBox> {
+export async function startBoxd(o: { addr?: string } = {}): Promise<RunningBox> {
   const tmp = await mkdtemp(join(tmpdir(), 'cloudbox-contract-'));
   const bin = join(tmp, 'boxd');
   await promisify(execFile)('go', [
@@ -46,9 +47,13 @@ export async function startBoxd(): Promise<RunningBox> {
   ]);
 
   const dataDir = join(tmp, 'with space');
-  const child = spawn(bin, ['--hal=sim', `--data=${dataDir}`, '--addr=127.0.0.1:0'], {
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const child = spawn(
+    bin,
+    ['--hal=sim', `--data=${dataDir}`, `--addr=${o.addr ?? '127.0.0.1:0'}`],
+    {
+      stdio: ['ignore', 'pipe', 'pipe'],
+    },
+  );
   let output = '';
   const onData = (chunk: Buffer) => {
     output += chunk.toString('utf8');

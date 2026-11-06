@@ -1,0 +1,128 @@
+// Runs Maestro flows against the phone app with a real box (ADR 0011).
+//   node run.ts [--platform android|ios] [--seed N] [--apk path] --flows f1.yaml f2.yaml …
+// Starts a sim boxd on 127.0.0.1:8443, sets up an account through core, makes
+// a pairing link for the emulator's view of the host (Android 10.0.2.2, iOS
+// simulator 127.0.0.1), optionally seeds N photos, and runs Maestro with
+// PAIR_LINK, PASSWORD and BOX_DEV. Prints step names only: never the
+// password, the link or the code.
+import { spawnSync } from 'node:child_process';
+import { existsSync, readdirSync } from 'node:fs';
+import { join, resolve } from 'node:path';
+import { Box } from '@cloudbox/core';
+import { nodePlatform } from '@cloudbox/core/testing';
+import { ready } from '@cloudbox/crypto';
+import { startBoxd } from '@cloudbox/testbox';
+import { generate, OUT } from './fixtures/gen.ts';
+
+const PORT = 8443;
+// pnpm runs this from e2e-phone/; paths on the command line are relative to
+// where pnpm was started (the repo root under make).
+const fromCaller = (p: string) => resolve(process.env.INIT_CWD ?? process.cwd(), p);
+const PASSWORD = 'correct horse battery staple';
+const FAST_KDF = { opsLimit: 2, memLimitBytes: 67108864 };
+
+type Args = { platform: 'android' | 'ios'; flows: string[]; seed: number; apk?: string };
+
+function parseArgs(argv: string[]): Args {
+  const a: Args = { platform: 'android', flows: [], seed: 0 };
+  for (let i = 0; i < argv.length; i++) {
+    const k = argv[i];
+    if (k === '--platform') a.platform = argv[++i] === 'ios' ? 'ios' : 'android';
+    else if (k === '--seed') a.seed = Number(argv[++i]);
+    else if (k === '--apk') a.apk = argv[++i] ?? '';
+    else if (k === '--flows')
+      while (argv[i + 1] && !argv[i + 1]!.startsWith('--')) a.flows.push(argv[++i]!);
+    else throw new Error(`unknown argument ${k}`);
+  }
+  if (a.flows.length === 0) throw new Error('--flows is required');
+  return a;
+}
+
+function run(cmd: string, args: string[], quietArgs = false): number {
+  console.log(`$ ${cmd} ${quietArgs ? '…' : args.join(' ')}`);
+  return spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1;
+}
+
+function must(code: number, what: string): void {
+  if (code !== 0) throw new Error(`${what} failed (${code})`);
+}
+
+/** Copies the photos into the emulator's Camera folder and asks Android to index them. */
+function seedAndroid(dir: string): void {
+  must(run('adb', ['shell', 'mkdir', '-p', '/sdcard/DCIM/Camera']), 'mkdir');
+  must(run('adb', ['push', `${dir}/.`, '/sdcard/DCIM/Camera/']), 'adb push');
+  must(
+    run('adb', [
+      'shell',
+      'content',
+      'call',
+      '--method',
+      'scan_volume',
+      '--uri',
+      'content://media',
+      '--arg',
+      'external_primary',
+    ]),
+    'media scan',
+  );
+}
+
+const args = parseArgs(process.argv.slice(2));
+await ready();
+console.log('starting boxd');
+const box = await startBoxd({ addr: `127.0.0.1:${PORT}` });
+let code = 1;
+try {
+  console.log('setting up the account');
+  const p = nodePlatform(box.fetch);
+  await box.pressButton();
+  const prepared = await Box.connect(box.baseUrl, p).prepareSetup({
+    password: PASSWORD,
+    kdf: FAST_KDF,
+  });
+  const me = await prepared.commit('Laptop');
+  const { code: pairing } = await me.createPairingCode();
+  const info = await Box.connect(box.baseUrl, p).info();
+  const host = args.platform === 'android' ? '10.0.2.2' : '127.0.0.1';
+  const link =
+    `cloudbox://pair?v=1&a=${encodeURIComponent(`${host}:${PORT}`)}` +
+    `&f=${info.certSha256}&c=${encodeURIComponent(pairing)}`;
+
+  if (args.apk) must(run('adb', ['install', '-r', fromCaller(args.apk)]), 'adb install');
+  if (args.seed > 0) {
+    console.log(`making ${args.seed} photos`);
+    await generate(args.seed);
+    if (args.platform === 'android') seedAndroid(OUT);
+    else
+      must(
+        run('xcrun', [
+          'simctl',
+          'addmedia',
+          'booted',
+          ...readdirSync(OUT).map((f) => join(OUT, f)),
+        ]),
+        'addmedia',
+      );
+  }
+
+  const maestro = existsSync(join(process.env.HOME ?? '', '.maestro/bin/maestro'))
+    ? join(process.env.HOME ?? '', '.maestro/bin/maestro')
+    : 'maestro';
+  code = run(
+    maestro,
+    [
+      'test',
+      '-e',
+      `PAIR_LINK=${link}`,
+      '-e',
+      `PASSWORD=${PASSWORD}`,
+      '-e',
+      `BOX_DEV=https://${host}:${PORT}`,
+      ...args.flows.map(fromCaller),
+    ],
+    true,
+  );
+} finally {
+  await box.stop();
+}
+process.exit(code);

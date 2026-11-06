@@ -24,6 +24,10 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       UIBackgroundModes: ['fetch', 'processing'],
       BGTaskSchedulerPermittedIdentifiers: ['com.expo.modules.backgroundtask.processing'],
       ITSAppUsesNonExemptEncryption: false,
+      // No plain-HTTP loads: the box is pinned HTTPS (ADR 0011). Local
+      // networking lets the app reach cloudbox.local and, in development
+      // builds, Metro on the home Wi-Fi.
+      NSAppTransportSecurity: { NSAllowsArbitraryLoads: false, NSAllowsLocalNetworking: true },
     },
   },
   android: {

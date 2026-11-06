@@ -104,7 +104,9 @@ describe('pinnedFetch', () => {
 
   it('a native trust failure becomes a TypeError (core maps it to box_unreachable)', async () => {
     const { native } = fakeNative(() => {
-      throw new Error('certificate does not match the box');
+      throw Object.assign(new Error('certificate does not match the box'), {
+        code: 'ERR_CONNECT',
+      });
     });
     const p = pinnedFetch(PIN, native)('https://box.test/v1/info');
     await expect(p).rejects.toBeInstanceOf(TypeError);

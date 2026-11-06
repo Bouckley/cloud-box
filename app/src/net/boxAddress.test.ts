@@ -10,13 +10,20 @@ const reply = (status: number): NativeResponse => ({
   body: new TextEncoder().encode('{}'),
 });
 
-/** A native that fails (network) for the given hosts and answers for the rest. */
-function network(down: string[], status = 200) {
+/** The error cloudbox-native rejects with (Expo's CodedError carries a code). */
+const coded = (code: 'ERR_CONNECT' | 'ERR_NETWORK') =>
+  Object.assign(new Error('request failed'), { code });
+
+/**
+ * A native that cannot connect to the given hosts (or fails with how, e.g.
+ * after sending) and answers for the rest.
+ */
+function network(down: string[], status = 200, how: 'ERR_CONNECT' | 'ERR_NETWORK' = 'ERR_CONNECT') {
   const hosts: string[] = [];
   const native = jest.fn(async (r: NativeRequest) => {
     const host = new URL(r.url).host;
     hosts.push(host);
-    if (down.includes(host)) throw new Error('connection refused');
+    if (down.includes(host)) throw coded(how);
     return reply(status);
   });
   return { native, hosts };
@@ -90,6 +97,37 @@ describe('addressedFetch', () => {
     expect(hosts).toEqual(['192.168.1.20:8443']);
   });
 
+  it('a failure after the request was sent is not retried on another address', async () => {
+    // A pairing code is single-use: if the box got the POST but the answer
+    // was lost, sending it again by another address would spend it twice.
+    const { native, hosts } = network(['192.168.1.20:8443'], 200, 'ERR_NETWORK');
+    const f = addressedFetch(new BoxAddress(ADDRS), PIN, native);
+    await expect(
+      f('https://box/v1/devices/pair', { method: 'POST', body: '{}' }),
+    ).rejects.toBeInstanceOf(TypeError);
+    expect(hosts).toEqual(['192.168.1.20:8443']);
+  });
+
+  it('a native error without a code is not retried either', async () => {
+    const native = jest.fn(async () => {
+      throw new Error('something');
+    });
+    const f = addressedFetch(new BoxAddress(ADDRS), PIN, native);
+    await expect(f('https://box/v1/info')).rejects.toBeInstanceOf(TypeError);
+    expect(native).toHaveBeenCalledTimes(1);
+  });
+
+  it('a 1xx answer is a failure on that address, not a reason to try another', async () => {
+    const native = jest.fn(async (): Promise<NativeResponse> => ({
+      status: 103,
+      headers: {},
+      body: new Uint8Array(),
+    }));
+    const f = addressedFetch(new BoxAddress(ADDRS), PIN, native);
+    await expect(f('https://box/v1/info')).rejects.toBeInstanceOf(TypeError);
+    expect(native).toHaveBeenCalledTimes(1);
+  });
+
   it('every address down is a TypeError', async () => {
     const { native, hosts } = network(ADDRS);
     const f = addressedFetch(new BoxAddress(ADDRS), PIN, native);
@@ -101,7 +139,7 @@ describe('addressedFetch', () => {
     const c = new AbortController();
     const native = jest.fn(async () => {
       c.abort();
-      throw new Error('cancelled');
+      throw coded('ERR_CONNECT');
     });
     const f = addressedFetch(new BoxAddress(ADDRS), PIN, native);
     await expect(f('https://box/v1/info', { signal: c.signal })).rejects.toMatchObject({

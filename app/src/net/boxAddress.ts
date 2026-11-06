@@ -1,5 +1,5 @@
 import { request } from '../../modules/cloudbox-native';
-import { checkPin, prepare, send, type Native, type Pin } from './pinnedFetch';
+import { checkPin, isConnectError, prepare, send, type Native, type Pin } from './pinnedFetch';
 
 /**
  * The box's addresses from /v1/info (private IPv4s, then cloudbox.local),
@@ -32,8 +32,9 @@ export class BoxAddress {
 
 /**
  * A pinned fetch for whatever origin core uses: the origin is replaced by
- * each box address in turn. Only a network failure moves on to the next
- * address; any HTTP answer, error or not, is the box's answer.
+ * each box address in turn. Only a failure to connect moves on to the next
+ * address: a failure after sending is thrown at once (the box may have acted
+ * on it), and any HTTP answer, error or not, is the box's answer.
  */
 export function addressedFetch(addr: BoxAddress, pin: Pin, native: Native = request): typeof fetch {
   checkPin(pin);
@@ -48,7 +49,7 @@ export function addressedFetch(addr: BoxAddress, pin: Pin, native: Native = requ
         addr.markGood(a);
         return res;
       } catch (e) {
-        if (e instanceof Error && e.name === 'AbortError') throw e;
+        if (!isConnectError(e)) throw e;
         last = e;
       }
     }

@@ -49,7 +49,7 @@ final class PinningDelegate: NSObject, URLSessionTaskDelegate {
   func urlSession(
     _ session: URLSession,
     didReceive challenge: URLAuthenticationChallenge,
-    completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
+    completionHandler: @escaping @Sendable (URLSession.AuthChallengeDisposition, URLCredential?) -> Void
   ) {
     guard challenge.protectionSpace.authenticationMethod == NSURLAuthenticationMethodServerTrust,
       let trust = challenge.protectionSpace.serverTrust,
@@ -74,13 +74,75 @@ final class PinningDelegate: NSObject, URLSessionTaskDelegate {
     task: URLSessionTask,
     willPerformHTTPRedirection response: HTTPURLResponse,
     newRequest request: URLRequest,
-    completionHandler: @escaping (URLRequest?) -> Void
+    completionHandler: @escaping @Sendable (URLRequest?) -> Void
   ) {
     completionHandler(nil)
   }
 }
 
+/// Errors that mean the request never reached the box: no route, no
+/// connection, no TLS, or a certificate that is not the pin (the challenge
+/// was cancelled). JS may try another address only after these.
+private let connectCodes: Set<Int> = [
+  NSURLErrorCannotFindHost, NSURLErrorCannotConnectToHost, NSURLErrorDNSLookupFailed,
+  NSURLErrorNotConnectedToInternet, NSURLErrorSecureConnectionFailed,
+  NSURLErrorServerCertificateUntrusted, NSURLErrorServerCertificateHasBadDate,
+  NSURLErrorServerCertificateHasUnknownRoot, NSURLErrorServerCertificateNotYetValid,
+  NSURLErrorClientCertificateRejected, NSURLErrorClientCertificateRequired,
+  NSURLErrorCancelled, NSURLErrorAppTransportSecurityRequiresSecureConnection,
+]
+
+private func failureCode(_ error: Error, _ task: URLSessionTask) -> String {
+  let code = (error as NSError).code
+  if connectCodes.contains(code) { return "ERR_CONNECT" }
+  // A timeout before any body byte went out is a dead address (a stale IP
+  // that drops packets), unless the request had no body to count.
+  if code == NSURLErrorTimedOut && task.countOfBytesSent == 0 && task.countOfBytesExpectedToSend > 0 {
+    return "ERR_CONNECT"
+  }
+  if code == NSURLErrorTimedOut, let m = task.originalRequest?.httpMethod, m == "GET" || m == "HEAD" {
+    return "ERR_CONNECT"
+  }
+  return "ERR_NETWORK"
+}
+
+/// Longest wait with nothing received or sent, connecting included, so a
+/// dead address gives way to the next one quickly (Review Focus 4).
+private let idleTimeout: TimeInterval = 20
+
+/// One session per pin and total timeout: connections are reused, and a
+/// session's TLS sessions only ever come from its own pinned handshakes.
+private final class Sessions: @unchecked Sendable {
+  private var byKey: [String: URLSession] = [:]
+  private let lock = NSLock()
+
+  func session(pin: String, timeout: TimeInterval) -> URLSession {
+    lock.lock()
+    defer { lock.unlock() }
+    let key = "\(pin)/\(timeout)"
+    if let s = byKey[key] { return s }
+    let config = URLSessionConfiguration.ephemeral
+    config.urlCache = nil
+    config.httpCookieStorage = nil
+    config.httpShouldSetCookies = false
+    config.timeoutIntervalForRequest = min(idleTimeout, timeout)
+    config.timeoutIntervalForResource = timeout
+    config.waitsForConnectivity = false
+    // The session keeps its delegate for as long as it lives.
+    let s = URLSession(configuration: config, delegate: PinningDelegate(pin: pin), delegateQueue: nil)
+    byKey[key] = s
+    return s
+  }
+}
+
+/// Lets the completion handler see its own task (for bytes sent).
+private final class TaskRef: @unchecked Sendable {
+  var task: URLSessionTask?
+}
+
 public class CloudboxNativeModule: Module {
+  private let sessions = Sessions()
+
   public func definition() -> ModuleDefinition {
     Name("CloudboxNative")
 
@@ -90,25 +152,23 @@ public class CloudboxNativeModule: Module {
         return
       }
       let timeout = min(max(r.timeoutMs, 1_000), 600_000) / 1_000
-      var req = URLRequest(url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: timeout)
+      var req = URLRequest(
+        url: url, cachePolicy: .reloadIgnoringLocalCacheData, timeoutInterval: min(idleTimeout, timeout))
       req.httpMethod = r.method.uppercased()
       for (k, v) in r.headers { req.setValue(v, forHTTPHeaderField: k) }
       req.httpBody = r.body
       req.httpShouldHandleCookies = false
 
-      let config = URLSessionConfiguration.ephemeral
-      config.urlCache = nil
-      config.httpCookieStorage = nil
-      config.timeoutIntervalForRequest = timeout
-      config.timeoutIntervalForResource = timeout
-      config.waitsForConnectivity = false
-      // The session keeps its delegate until it is invalidated below.
-      let session = URLSession(configuration: config, delegate: PinningDelegate(pin: r.certSha256), delegateQueue: nil)
-
-      session.dataTask(with: req) { data, response, error in
-        defer { session.finishTasksAndInvalidate() }
+      let session = sessions.session(pin: r.certSha256, timeout: timeout)
+      let ref = TaskRef()
+      let task = session.dataTask(with: req) { data, response, error in
         // A wrong certificate ends here too. No host or cause is passed on.
-        guard error == nil, let http = response as? HTTPURLResponse else {
+        if let error = error {
+          let code = ref.task.map { failureCode(error, $0) } ?? "ERR_NETWORK"
+          promise.reject(code, "request failed")
+          return
+        }
+        guard let http = response as? HTTPURLResponse else {
           promise.reject("ERR_NETWORK", "request failed")
           return
         }
@@ -121,7 +181,9 @@ public class CloudboxNativeModule: Module {
         out.headers = headers
         out.body = data ?? Data()
         promise.resolve(out)
-      }.resume()
+      }
+      ref.task = task
+      task.resume()
     }
   }
 }

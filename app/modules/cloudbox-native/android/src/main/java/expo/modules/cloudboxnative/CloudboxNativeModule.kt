@@ -15,6 +15,7 @@ import javax.net.ssl.SSLContext
 import javax.net.ssl.X509TrustManager
 import okhttp3.Call
 import okhttp3.Callback
+import okhttp3.EventListener
 import okhttp3.Headers
 import okhttp3.OkHttpClient
 import okhttp3.Request
@@ -65,6 +66,22 @@ private class PinnedTrustManager(private val pin: String) : X509TrustManager {
   override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 }
 
+/**
+ * Set once the request's headers start going out. A failure before that
+ * (DNS, connect, TLS, a certificate that is not the pin) never reached the
+ * box, so JS may try another address (ERR_CONNECT); after it, the box may
+ * have acted on the request, so it must not be sent again (ERR_NETWORK).
+ */
+private class Sent {
+  @Volatile var started = false
+}
+
+private object MarkSent : EventListener() {
+  override fun requestHeadersStart(call: Call) {
+    call.request().tag(Sent::class.java)?.started = true
+  }
+}
+
 private fun pinnedClient(pin: String, timeoutMs: Long): OkHttpClient {
   val trust = PinnedTrustManager(pin)
   val tls = SSLContext.getInstance("TLS").apply { init(null, arrayOf(trust), null) }
@@ -77,6 +94,7 @@ private fun pinnedClient(pin: String, timeoutMs: Long): OkHttpClient {
     .followSslRedirects(false)
     .retryOnConnectionFailure(false)
     .cache(null)
+    .eventListener(MarkSent)
     .callTimeout(timeoutMs, TimeUnit.MILLISECONDS)
     .connectTimeout(minOf(timeoutMs, 10_000L), TimeUnit.MILLISECONDS)
     .build()
@@ -101,7 +119,8 @@ class CloudboxNativeModule : Module() {
         val body = r.body?.toRequestBody(null)
           ?: if (method in BODY_METHODS) ByteArray(0).toRequestBody(null) else null
         val headers = Headers.Builder().apply { r.headers.forEach { (k, v) -> add(k, v) } }.build()
-        Request.Builder().url(r.url).method(method, body).headers(headers).build()
+        Request.Builder().url(r.url).method(method, body).headers(headers)
+          .tag(Sent::class.java, Sent()).build()
       } catch (e: Exception) {
         promise.reject("ERR_REQUEST", "invalid request", null)
         return@AsyncFunction
@@ -110,7 +129,8 @@ class CloudboxNativeModule : Module() {
       client(r.certSha256, timeout).newCall(request).enqueue(object : Callback {
         override fun onFailure(call: Call, e: IOException) {
           // Covers a wrong certificate too. No host or cause is passed on.
-          promise.reject("ERR_NETWORK", "request failed", null)
+          val sent = call.request().tag(Sent::class.java)?.started ?: true
+          promise.reject(if (sent) "ERR_NETWORK" else "ERR_CONNECT", "request failed", null)
         }
 
         override fun onResponse(call: Call, response: Response) {
@@ -123,7 +143,9 @@ class CloudboxNativeModule : Module() {
               }
               out.body = it.body?.bytes() ?: ByteArray(0)
               promise.resolve(out)
-            } catch (e: IOException) {
+            } catch (e: Exception) {
+              // Anything (a body too large for memory included) must still
+              // settle the JS promise.
               promise.reject("ERR_NETWORK", "request failed", null)
             }
           }

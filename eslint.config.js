@@ -18,6 +18,7 @@ export default tseslint.config(
       'app/ios/**',
       'app/.expo/**',
       'app/expo-env.d.ts',
+      'app/modules/*/android/build/**',
     ],
   },
   ...tseslint.configs.recommended,

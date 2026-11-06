@@ -3,9 +3,11 @@
 // Starts a sim boxd on 127.0.0.1:8443, sets up an account through core, makes
 // a pairing link for the emulator's view of the host (Android 10.0.2.2, iOS
 // simulator 127.0.0.1), optionally seeds N photos, and runs Maestro with
-// PAIR_LINK, PASSWORD and BOX_DEV. Prints step names only: never the
+// PAIR_LINK, PASSWORD, BOX_DEV and the pinning values (BOX_ADDR,
+// BOX_DEAD_ADDR, CERT_SHA256, WRONG_CERT_SHA256). Prints step names only: never the
 // password, the link or the code.
 import { spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { Box } from '@cloudbox/core';
@@ -118,6 +120,16 @@ try {
       `PASSWORD=${PASSWORD}`,
       '-e',
       `BOX_DEV=https://${host}:${PORT}`,
+      // For pinning.yaml: the box, a port nothing listens on, the real
+      // fingerprint and one that is not the box's.
+      '-e',
+      `BOX_ADDR=${host}:${PORT}`,
+      '-e',
+      `BOX_DEAD_ADDR=${host}:1`,
+      '-e',
+      `CERT_SHA256=${info.certSha256}`,
+      '-e',
+      `WRONG_CERT_SHA256=${createHash('sha256').update(info.certSha256).digest('hex')}`,
       ...args.flows.map(fromCaller),
     ],
     true,

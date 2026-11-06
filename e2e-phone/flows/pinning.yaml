@@ -1,0 +1,16 @@
+# Pinned HTTPS on device (ADR 0011, Task 6): the box answers only through its
+# own certificate; a dead first address falls through to the next; a wrong
+# fingerprint is "Can't reach your box." and never a fallback to normal trust.
+# Task 7 adds the same check through the pairing screens.
+appId: com.bouckley.cloudbox
+---
+- launchApp:
+    clearState: true
+- openLink: 'cloudbox://e2e/pinning?a=${BOX_DEAD_ADDR},${BOX_ADDR}&f=${CERT_SHA256}'
+- extendedWaitUntil:
+    visible: 'Pinning: box answered 200, set up yes, via ${BOX_ADDR}'
+    timeout: 30000
+- openLink: 'cloudbox://e2e/pinning?a=${BOX_ADDR}&f=${WRONG_CERT_SHA256}'
+- extendedWaitUntil:
+    visible: "Can't reach your box."
+    timeout: 30000

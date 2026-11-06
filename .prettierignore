@@ -14,3 +14,4 @@ app/android/
 app/ios/
 app/.expo/
 e2e-phone/fixtures/out/
+app/modules/*/android/build/

@@ -25,14 +25,14 @@ export type SessionDeps = {
   connect(r: BoxRecord): PhoneBox;
 };
 
-export type SessionState = 'loading' | 'unpaired' | 'revoked' | 'unreachable' | 'ready';
+export type SessionState = 'loading' | 'unpaired' | 'revoked' | 'unreachable' | 'problem' | 'ready';
 
 type SessionValue = {
   state: SessionState;
   unlocked: Unlocked | null;
   /** Pairs with the link's code (once), unlocks with the password, saves the box. */
   pair(link: PairLink, password: string): Promise<void>;
-  /** After 'unreachable': asks the box again. */
+  /** After 'unreachable' or 'problem': asks the box again. */
   retry(): void;
 };
 
@@ -54,6 +54,14 @@ function isRecord(v: unknown): v is BoxRecord {
   );
 }
 
+function sameBox(a: BoxRecord, b: BoxRecord): boolean {
+  return (
+    a.certSha256 === b.certSha256 &&
+    a.addresses.length === b.addresses.length &&
+    a.addresses.every((x, i) => x === b.addresses[i])
+  );
+}
+
 export function phoneDeps(): SessionDeps {
   const secrets = secureStore('secret');
   const deps: SessionDeps = {
@@ -65,8 +73,15 @@ export function phoneDeps(): SessionDeps {
     deleteBox: () => secrets.delete(BOX_KEY),
     connect(r) {
       const addr = new BoxAddress(r.addresses, r.lastGood, (good) => {
-        // Remembered so the next launch tries the address that answered first.
-        void secrets.set(BOX_KEY, { ...r, lastGood: good }).catch(() => {});
+        // Remembered so the next launch tries the address that answered
+        // first, but only while the saved box is still this one: a pairing
+        // the box hasn't accepted yet (or refused), or a connection to a box
+        // since replaced, must never change which box and certificate the
+        // phone trusts.
+        void (async () => {
+          const saved = await deps.readBox();
+          if (saved && sameBox(saved, r)) await secrets.set(BOX_KEY, { ...saved, lastGood: good });
+        })().catch(() => {});
       });
       const fetchImpl = addressedFetch(addr, { certSha256: r.certSha256 });
       return Box.connect(ORIGIN, phonePlatform(fetchImpl));
@@ -91,27 +106,37 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   // A pairing whose password has not been accepted yet: the code is single
   // use, so trying the password again must not send the code again.
   const pending = useRef<{ code: string; box: PhoneBox } | null>(null);
+  // One pairing at a time: a second Connect while one is on its way shares it.
+  const inFlight = useRef<Promise<void> | null>(null);
+  const current = useRef<SessionState>(state);
+  current.current = state;
 
   useEffect(() => {
     let live = true;
+    const show = (s: SessionState) => {
+      if (live) setState(s);
+    };
     void (async () => {
-      const record = await d.readBox();
-      if (!record) {
-        if (live) setState('unpaired');
-        return;
-      }
       try {
+        const record = await d.readBox();
+        if (!record) return show('unpaired');
         const u = await d.connect(record).resume();
         if (!live) return;
         setUnlocked(u);
-        setState(u ? 'ready' : 'unpaired');
+        show(u ? 'ready' : 'unpaired');
       } catch (e) {
         if (e instanceof ClientError && e.code === 'revoked') {
-          // Core has already wiped the keys; the box's address goes too.
-          await d.deleteBox();
-          if (live) setState('revoked');
-        } else if (live) {
-          setState('unreachable');
+          // Core has already wiped the keys; the box's address goes too. If
+          // the Keychain won't forget it, the next launch asks the box again
+          // and hears "revoked" again.
+          await d.deleteBox().catch(() => {});
+          show('revoked');
+        } else if (e instanceof ClientError && e.code === 'box_unreachable') {
+          show('unreachable');
+        } else {
+          // The Keychain failed, or the box answered with an error: not a
+          // Wi-Fi problem, and never a blank screen.
+          show('problem');
         }
       }
     })();
@@ -120,8 +145,13 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
     };
   }, [d, attempt]);
 
-  const pair = useCallback(
+  const pairOnce = useCallback(
     async (link: PairLink, password: string) => {
+      // A pair link never replaces a pairing that works: only an unpaired
+      // or revoked phone pairs.
+      if (current.current !== 'unpaired' && current.current !== 'revoked') {
+        throw new Error('This phone is already paired.');
+      }
       let p = pending.current;
       if (p?.code !== link.code) {
         const record: BoxRecord = { addresses: link.addresses, certSha256: link.certSha256 };
@@ -137,6 +167,18 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       setState('ready');
     },
     [d],
+  );
+
+  const pair = useCallback(
+    (link: PairLink, password: string) => {
+      if (!inFlight.current) {
+        inFlight.current = pairOnce(link, password).finally(() => {
+          inFlight.current = null;
+        });
+      }
+      return inFlight.current;
+    },
+    [pairOnce],
   );
 
   const retry = useCallback(() => {

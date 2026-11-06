@@ -165,4 +165,82 @@ describe('session', () => {
     expect(box.unlock).not.toHaveBeenCalled();
     expect(saved()).toBeUndefined();
   });
+
+  it('a phone that is working refuses a pair link: its pairing stays', async () => {
+    const box = fakeBox();
+    const { d, saved } = deps(box, SAVED);
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+    d.connect.mockClear();
+
+    const other = { ...LINK, certSha256: 'cd'.repeat(32) };
+    expect(await failure(() => result.current.pair(other, 'pw'))).toBeInstanceOf(Error);
+    expect(d.connect).not.toHaveBeenCalled();
+    expect(saved()).toEqual(SAVED);
+    expect(result.current.state).toBe('ready');
+  });
+
+  it('a Keychain failure at launch is a problem to try again, not a blank screen', async () => {
+    const { d } = deps(fakeBox(), SAVED);
+    let broken = true;
+    d.readBox.mockImplementation(async () => {
+      if (broken) throw new Error('keychain');
+      return SAVED;
+    });
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('problem'));
+    broken = false;
+    await act(() => result.current.retry());
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+  });
+
+  it('a box that answered with an error is a problem, not a Wi-Fi one', async () => {
+    const box = fakeBox({
+      resume: jest.fn(async () => {
+        throw new BoxError(500, { code: 'internal', message: 'm', action: 'a' });
+      }),
+    });
+    const { d } = deps(box, SAVED);
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('problem'));
+  });
+
+  it('revoked even if forgetting the box fails', async () => {
+    const box = fakeBox({
+      resume: jest.fn(async () => {
+        throw new ClientError('revoked');
+      }),
+    });
+    const { d } = deps(box, SAVED);
+    d.deleteBox.mockImplementation(async () => {
+      throw new Error('keychain');
+    });
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('revoked'));
+  });
+
+  it('two Connects at once send the code once and share the outcome', async () => {
+    let release = () => {};
+    const box = fakeBox({
+      pair: jest.fn(() => new Promise<void>((r) => (release = r))),
+      unlock: jest.fn(async () => {
+        throw new ClientError('wrong_password');
+      }),
+    });
+    const { d } = deps(box);
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('unpaired'));
+
+    let first: unknown;
+    let second: unknown;
+    await act(async () => {
+      const a = result.current.pair(LINK, 'pw').catch((e: unknown) => (first = e));
+      const b = result.current.pair(LINK, 'pw').catch((e: unknown) => (second = e));
+      release();
+      await Promise.all([a, b]);
+    });
+    expect(box.pair).toHaveBeenCalledTimes(1);
+    expect(first).toMatchObject({ code: 'wrong_password' });
+    expect(second).toMatchObject({ code: 'wrong_password' });
+  });
 });

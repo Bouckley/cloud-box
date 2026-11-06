@@ -8,6 +8,9 @@ import { useSession } from '@/session';
 export default function Pair() {
   const link = linkFromParams(useLocalSearchParams());
   const { state } = useSession();
+  // Wait to know; a phone that is paired goes home, its pairing untouched.
+  if (state === 'loading') return null;
+  if (state !== 'unpaired' && state !== 'revoked') return <Redirect href="/" />;
   if (link) return <Redirect href={{ pathname: '/pair/password', params: { link } }} />;
   return <StartScreen revoked={state === 'revoked'} />;
 }

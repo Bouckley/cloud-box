@@ -89,6 +89,10 @@ export type PreparedSetup = {
 
 export type LoginResult = 'ok' | 'not_paired' | 'revoked';
 
+/** Where Platform.secrets keeps the master key (base64), phone only (ADR 0011). */
+const MASTER_SECRET = 'master';
+const MASTER_BYTES = 32;
+
 /** A connection to one box from this device. */
 export class Box {
   readonly #platform: Platform;
@@ -106,7 +110,11 @@ export class Box {
 
   private constructor(baseUrl: string, platform: Platform) {
     this.#platform = platform;
-    this.#device = new DeviceKeys(platform.store);
+    // With a secrets store (the phone's Keychain) the device key lives there too.
+    this.#device = new DeviceKeys(
+      platform.secrets ?? platform.store,
+      platform.deviceKeys ?? 'webcrypto',
+    );
     this.#public = createBoxClient(baseUrl, guardedFetch(platform.fetch));
     this.#api = createBoxClient(
       baseUrl,
@@ -152,6 +160,7 @@ export class Box {
       if (ch.response.status === 401) {
         this.#token = null;
         await this.#device.clear();
+        await this.#platform.secrets?.delete(MASTER_SECRET);
         return 'revoked';
       }
       const { challenge } = must(ch);
@@ -394,11 +403,70 @@ export class Box {
     return rec.deviceId;
   }
 
-  /** Logs in again as owner, now that the master key is here (ADR 0010). */
+  /**
+   * Logs in again as owner, now that the master key is here (ADR 0010). On
+   * a platform with secrets (the phone) the master key is then remembered,
+   * so resume() can open without the password (ADR 0011).
+   */
   async #becomeOwner(master: Uint8Array): Promise<void> {
     this.#owner = ownerSigningKeyPair(master);
     this.#token = null;
     await this.#requireLogin();
+    await this.#platform.secrets?.set(MASTER_SECRET, b64(master));
+  }
+
+  /**
+   * Opens without the password using the remembered master key (phone only).
+   * Null when there is nothing to resume: no secrets store (the web), not
+   * paired, or never unlocked here. When the box no longer knows this device,
+   * both keys are wiped and it throws ClientError('revoked').
+   */
+  async resume(): Promise<Unlocked | null> {
+    const secrets = this.#platform.secrets;
+    if (!secrets) return null;
+    await ready();
+    if (!(await this.#device.load())) return null;
+    const stored = await secrets.get(MASTER_SECRET);
+    if (typeof stored !== 'string') return null;
+    let master: Uint8Array;
+    try {
+      master = fromB64(stored);
+    } catch {
+      master = new Uint8Array(0);
+    }
+    if (master.length !== MASTER_BYTES) {
+      // Damaged: forget it; the password brings it back.
+      master.fill(0);
+      await secrets.delete(MASTER_SECRET);
+      return null;
+    }
+    try {
+      const { account, deviceId } = await this.#account();
+      return await this.#finishUnlock(account, deviceId, master);
+    } catch (e) {
+      master.fill(0);
+      this.#owner?.privateKey.fill(0);
+      this.#owner = null;
+      throw e;
+    }
+  }
+
+  /**
+   * Forgets this device: its key and the remembered master key are deleted
+   * and the session ends. Pairing again is the way back.
+   */
+  async forget(): Promise<void> {
+    this.#owner?.privateKey.fill(0);
+    this.#owner = null;
+    const token = this.#token;
+    this.#token = null;
+    if (token !== null) {
+      void this.#public
+        .DELETE('/v1/auth/session', { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => {});
+    }
+    await this.#device.clear();
+    await this.#platform.secrets?.delete(MASTER_SECRET);
   }
 
   async #finishUnlock(account: Account, deviceId: string, master: Uint8Array): Promise<Unlocked> {

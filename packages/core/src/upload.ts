@@ -50,6 +50,13 @@ export type UploadOptions = {
   signal?: AbortSignal;
   /** For tests: replaces the wait between retries. */
   sleep?(ms: number): Promise<void>;
+  /**
+   * The paired video of a Live Photo (ADR 0012): stored in the same item as
+   * the `live` blob. The item's dedupe hash and metadata are the still's.
+   */
+  live?: SourceFile;
+  /** Marks the new item a favourite (the phone carries Favourites over). */
+  favourite?: boolean;
 };
 
 export type UploadContext = {
@@ -270,6 +277,24 @@ async function smallBlob(
   return up.complete();
 }
 
+/** Encrypts a whole file into one blob as it streams up; returns the blob id. */
+async function streamBlob(
+  api: AuthedClient,
+  o: UploadOptions & Step,
+  fileKey: Uint8Array,
+  itemId: string,
+  role: BlobRole,
+  f: SourceFile,
+  onSent: (sent: number) => void,
+): Promise<string> {
+  const enc = createFileEncryptor(fileKey, ad.itemBlob(itemId, role));
+  const up = await BlobUpload.start(api, o, ciphertextSize(f.size));
+  const progress = () => onSent(up.sent);
+  await up.write(enc.header, progress);
+  for await (const c of chunks(f, o)) await up.write(enc.push(c.bytes, c.last), progress);
+  return up.complete();
+}
+
 /**
  * The upload pipeline (ADR 0005): dedupe pass and lookup, then encrypt and
  * stream the original in parts (hash at complete), then the thumb and
@@ -285,6 +310,8 @@ export async function uploadFile(
   const o: UploadOptions & Step = { ...options, alive: ctx.alive };
   checkAbort(o);
   if (!Number.isSafeInteger(f.size) || f.size < 0) throw changed();
+  const live = options.live;
+  if (live && (!Number.isSafeInteger(live.size) || live.size < 0)) throw changed();
 
   const dedupeHash = await dedupePass(f, ctx.dedupeKey, o);
   checkAbort(o);
@@ -297,10 +324,12 @@ export async function uploadFile(
   try {
     // The original, streamed. The file is hashed again as it is read so a
     // file that changed since the dedupe pass is not stored under the old hash.
-    const total = ciphertextSize(f.size);
+    // Progress covers the original and, for a Live Photo, its video.
+    const originalBytes = ciphertextSize(f.size);
+    const total = originalBytes + (live ? ciphertextSize(live.size) : 0);
     const enc = createFileEncryptor(fileKey, ad.itemBlob(itemId, 'original'));
     const again = createDedupeHasher(ctx.dedupeKey);
-    const up = await BlobUpload.start(api, o, total);
+    const up = await BlobUpload.start(api, o, originalBytes);
     const progress = () => o.onProgress?.(up.sent, total);
     await up.write(enc.header, progress);
     for await (const c of chunks(f, o)) {
@@ -308,9 +337,14 @@ export async function uploadFile(
       await up.write(enc.push(c.bytes, c.last), progress);
     }
     if (again.digest() !== dedupeHash) throw changed();
-    const blobs: { original: string; thumb?: string; preview?: string } = {
+    const blobs: { original: string; thumb?: string; preview?: string; live?: string } = {
       original: await up.complete(),
     };
+    if (live) {
+      blobs.live = await streamBlob(api, o, fileKey, itemId, 'live', live, (sent) =>
+        o.onProgress?.(originalBytes + sent, total),
+      );
+    }
 
     if (info.thumb)
       blobs.thumb = await smallBlob(api, o, fileKey, itemId, 'thumb', info.thumb.bytes);
@@ -328,7 +362,7 @@ export async function uploadFile(
       width: count(info.width),
       height: count(info.height),
       durationMs: count(info.durationMs),
-      favourite: false,
+      favourite: options.favourite === true,
       thumbMime: blobs.thumb ? info.thumb!.mime : null,
       previewMime: blobs.preview ? info.preview!.mime : null,
     };

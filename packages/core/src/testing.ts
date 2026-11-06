@@ -17,11 +17,19 @@ export function memoryStore(): KeyValueStore {
   };
 }
 
-/** A Platform for Node: the given fetch, a memory store and Argon2id on this thread. */
-export function nodePlatform(fetchImpl: typeof fetch): Platform {
+/**
+ * A Platform for Node: the given fetch, a memory store and Argon2id on this
+ * thread. A phone-like platform passes deviceKeys 'sodium' and a secrets store.
+ */
+export function nodePlatform(
+  fetchImpl: typeof fetch,
+  o: Pick<Platform, 'deviceKeys' | 'secrets'> = {},
+): Platform {
   return {
     fetch: fetchImpl,
     store: memoryStore(),
     deriveKek: async (password, salt, kdf) => deriveKek(password, salt, kdf),
+    ...(o.deviceKeys && { deviceKeys: o.deviceKeys }),
+    ...(o.secrets && { secrets: o.secrets }),
   };
 }

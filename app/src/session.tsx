@@ -9,13 +9,19 @@ import {
   useState,
   type ReactNode,
 } from 'react';
+import { AppState } from 'react-native';
+import { autoBackup } from './backup/autoBackup';
+import type { BackupRunner } from './backup/runner';
 import { addressedFetch, BoxAddress } from './net/boxAddress';
 import { phonePlatform, secureStore } from './platform';
 
 /** Where the paired box answers and the certificate it must show (ADR 0011). */
 export type BoxRecord = { addresses: string[]; certSha256: string; lastGood?: string };
 
-type PhoneBox = Pick<Box, 'pair' | 'unlock' | 'resume' | 'forget'>;
+export type PhoneBox = Pick<Box, 'pair' | 'unlock' | 'resume' | 'forget' | 'info'>;
+
+/** The backup runner as the session and screens use it. */
+export type BackupHandle = Pick<BackupRunner, 'run' | 'state' | 'subscribe'>;
 
 /** The outside world, swappable in tests. */
 export type SessionDeps = {
@@ -23,6 +29,10 @@ export type SessionDeps = {
   writeBox(r: BoxRecord): Promise<void>;
   deleteBox(): Promise<void>;
   connect(r: BoxRecord): PhoneBox;
+  /** Makes the backup runner for an unlocked session (none in tests that don't ask). */
+  backup?(u: Unlocked, box: PhoneBox, forget: () => Promise<void>): Promise<BackupHandle>;
+  /** Whether this phone backs up by itself. */
+  autoBackup?(): Promise<boolean>;
 };
 
 export type SessionState = 'loading' | 'unpaired' | 'revoked' | 'unreachable' | 'problem' | 'ready';
@@ -34,6 +44,10 @@ type SessionValue = {
   pair(link: PairLink, password: string): Promise<void>;
   /** After 'unreachable' or 'problem': asks the box again. */
   retry(): void;
+  /** Backup progress and passes, once ready. */
+  backup: BackupHandle | null;
+  /** Starts a pass now (as when automatic backup is turned on). */
+  backUpNow(): void;
 };
 
 /** The device name the box shows for a phone; renamable later (Task 14). */
@@ -86,6 +100,13 @@ export function phoneDeps(): SessionDeps {
       const fetchImpl = addressedFetch(addr, { certSha256: r.certSha256 });
       return Box.connect(ORIGIN, phonePlatform(fetchImpl));
     },
+    async backup(u, box, forget) {
+      // Loaded on first use: the backup modules pull in SQLite and Photos.
+      const { makeRunner } = await import('./backup/background');
+      return makeRunner(u, box, forget);
+    },
+    // Simple mode (Task 13) will pass its mode; until then the phone is in full mode.
+    autoBackup: () => autoBackup('full'),
   };
   return deps;
 }
@@ -110,6 +131,11 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   const inFlight = useRef<Promise<void> | null>(null);
   const current = useRef<SessionState>(state);
   current.current = state;
+  // The box this session talks to, its backup runner, and the running pass.
+  const boxRef = useRef<PhoneBox | null>(null);
+  const [backup, setBackup] = useState<BackupHandle | null>(null);
+  const handle = useRef<BackupHandle | null>(null);
+  const pass = useRef<AbortController | null>(null);
 
   useEffect(() => {
     let live = true;
@@ -120,8 +146,10 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       try {
         const record = await d.readBox();
         if (!record) return show('unpaired');
-        const u = await d.connect(record).resume();
+        const box = d.connect(record);
+        const u = await box.resume();
         if (!live) return;
+        boxRef.current = box;
         setUnlocked(u);
         show(u ? 'ready' : 'unpaired');
       } catch (e) {
@@ -163,6 +191,7 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       }
       const u = await p.box.unlock(password);
       pending.current = null;
+      boxRef.current = p.box;
       setUnlocked(u);
       setState('ready');
     },
@@ -181,12 +210,71 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
     [pairOnce],
   );
 
+  // The box revoked this phone while backing up: the runner has forgotten
+  // the keys; the box's address goes too, and pairing shows.
+  const revoked = useCallback(async () => {
+    pass.current?.abort();
+    await d.deleteBox().catch(() => {});
+    handle.current = null;
+    setBackup(null);
+    setUnlocked(null);
+    setState('revoked');
+  }, [d]);
+
+  const runPass = useCallback(
+    (h: BackupHandle) => {
+      // A pass already running is shared, and keeps its own stop signal.
+      if (!pass.current || pass.current.signal.aborted) pass.current = new AbortController();
+      h.run({ signal: pass.current.signal }).catch((e: unknown) => {
+        if (e instanceof ClientError && e.code === 'revoked') void revoked();
+      });
+    },
+    [revoked],
+  );
+
+  useEffect(() => {
+    const box = boxRef.current;
+    if (state !== 'ready' || !unlocked || !box || !d.backup) return;
+    let live = true;
+    const auto = () => d.autoBackup?.() ?? Promise.resolve(false);
+    void (async () => {
+      const h = await d.backup!(unlocked, box, () => box.forget());
+      if (!live) return;
+      handle.current = h;
+      setBackup(h);
+      if ((await auto()) && live) runPass(h);
+    })().catch(() => {});
+    // Back up on every return to the foreground; stop between files when
+    // the app goes to the background (the overnight task carries on).
+    const sub = AppState.addEventListener('change', (s) => {
+      if (s === 'background') {
+        pass.current?.abort();
+      } else if (s === 'active') {
+        void auto().then((on) => {
+          if (on && live && handle.current) runPass(handle.current);
+        });
+      }
+    });
+    return () => {
+      live = false;
+      sub.remove();
+      pass.current?.abort();
+    };
+  }, [state, unlocked, d, runPass]);
+
+  const backUpNow = useCallback(() => {
+    if (handle.current) runPass(handle.current);
+  }, [runPass]);
+
   const retry = useCallback(() => {
     setState('loading');
     setAttempt((n) => n + 1);
   }, []);
 
-  const value = useMemo(() => ({ state, unlocked, pair, retry }), [state, unlocked, pair, retry]);
+  const value = useMemo(
+    () => ({ state, unlocked, pair, retry, backup, backUpNow }),
+    [state, unlocked, pair, retry, backup, backUpNow],
+  );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }
 

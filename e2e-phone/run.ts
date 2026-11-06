@@ -3,10 +3,14 @@
 // Starts a sim boxd on 127.0.0.1:8443, sets up an account through core, makes
 // a pairing link for the emulator's view of the host (Android 10.0.2.2, iOS
 // simulator 127.0.0.1), optionally seeds N photos, and runs Maestro with
-// PAIR_LINK, WRONG_PAIR_LINK, PASSWORD, BOX_DEV and the pinning values (BOX_ADDR,
-// BOX_DEAD_ADDR, CERT_SHA256, WRONG_CERT_SHA256). Prints step names only: never the
+// PAIR_LINK, WRONG_PAIR_LINK, PASSWORD, BOX_DEV, JOBS_URL and the pinning values (BOX_ADDR,
+// BOX_DEAD_ADDR, CERT_SHA256, WRONG_CERT_SHA256). JOBS_URL is plain HTTP on
+// this machine (Maestro's scripts can't trust the box's certificate):
+// POST JOBS_URL/replicate runs the box's replicate job. Prints step names only: never the
 // password, the link or the code.
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -43,6 +47,16 @@ function parseArgs(argv: string[]): Args {
 function run(cmd: string, args: string[], quietArgs = false): number {
   console.log(`$ ${cmd} ${quietArgs ? '…' : args.join(' ')}`);
   return spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1;
+}
+
+/** Like run, without blocking: the jobs endpoint answers while it runs. */
+function runAsync(cmd: string, args: string[]): Promise<number> {
+  console.log(`$ ${cmd} …`);
+  return new Promise((done) => {
+    spawn(cmd, args, { stdio: 'inherit' })
+      .on('exit', (c) => done(c ?? 1))
+      .on('error', () => done(1));
+  });
 }
 
 function must(code: number, what: string): void {
@@ -110,35 +124,48 @@ try {
       );
   }
 
+  // The box's jobs for flows, on this machine only.
+  const jobs = createServer((req, res) => {
+    const job = /^\/(replicate|purge|cleanup|light)$/.exec(req.url ?? '')?.[1];
+    if (req.method !== 'POST' || !job) {
+      res.writeHead(404).end();
+      return;
+    }
+    box.runJob(job).then(
+      () => res.writeHead(200).end('ok'),
+      () => res.writeHead(500).end(),
+    );
+  });
+  await new Promise<void>((r) => jobs.listen(0, '127.0.0.1', r));
+  const jobsUrl = `http://127.0.0.1:${(jobs.address() as AddressInfo).port}`;
+
   const maestro = existsSync(join(process.env.HOME ?? '', '.maestro/bin/maestro'))
     ? join(process.env.HOME ?? '', '.maestro/bin/maestro')
     : 'maestro';
-  code = run(
-    maestro,
-    [
-      'test',
-      '-e',
-      `PAIR_LINK=${link}`,
-      '-e',
-      `WRONG_PAIR_LINK=${wrongLink}`,
-      '-e',
-      `PASSWORD=${PASSWORD}`,
-      '-e',
-      `BOX_DEV=https://${host}:${PORT}`,
-      // For pinning.yaml: the box, a port nothing listens on, the real
-      // fingerprint and one that is not the box's.
-      '-e',
-      `BOX_ADDR=${host}:${PORT}`,
-      '-e',
-      `BOX_DEAD_ADDR=${host}:1`,
-      '-e',
-      `CERT_SHA256=${info.certSha256}`,
-      '-e',
-      `WRONG_CERT_SHA256=${wrongCert}`,
-      ...args.flows.map(fromCaller),
-    ],
-    true,
-  );
+  code = await runAsync(maestro, [
+    'test',
+    '-e',
+    `JOBS_URL=${jobsUrl}`,
+    '-e',
+    `PAIR_LINK=${link}`,
+    '-e',
+    `WRONG_PAIR_LINK=${wrongLink}`,
+    '-e',
+    `PASSWORD=${PASSWORD}`,
+    '-e',
+    `BOX_DEV=https://${host}:${PORT}`,
+    // For pinning.yaml: the box, a port nothing listens on, the real
+    // fingerprint and one that is not the box's.
+    '-e',
+    `BOX_ADDR=${host}:${PORT}`,
+    '-e',
+    `BOX_DEAD_ADDR=${host}:1`,
+    '-e',
+    `CERT_SHA256=${info.certSha256}`,
+    '-e',
+    `WRONG_CERT_SHA256=${wrongCert}`,
+    ...args.flows.map(fromCaller),
+  ]).finally(() => jobs.close());
 } finally {
   await box.stop();
 }

@@ -25,6 +25,9 @@ function withBox(box: { pair?: () => Promise<void>; unlock?: () => Promise<Unloc
       unlock: box.unlock ?? (async () => ({}) as Unlocked),
       resume: async () => null,
       forget: async () => {},
+      info: async () => {
+        throw new Error('not used');
+      },
     }),
   };
   return deps;

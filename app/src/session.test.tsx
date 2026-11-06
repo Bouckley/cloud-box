@@ -1,6 +1,7 @@
 import { BoxError, ClientError, type PairLink, type Unlocked } from '@cloudbox/core';
 import { act, renderHook, waitFor } from '@testing-library/react-native';
 import type { ReactNode } from 'react';
+import { AppState, type AppStateStatus } from 'react-native';
 import { SessionProvider, useSession, type BoxRecord, type SessionDeps } from './session';
 
 const LINK: PairLink = {
@@ -242,5 +243,75 @@ describe('session', () => {
     expect(box.pair).toHaveBeenCalledTimes(1);
     expect(first).toMatchObject({ code: 'wrong_password' });
     expect(second).toMatchObject({ code: 'wrong_password' });
+  });
+
+  describe('backup', () => {
+    type RunOpts = { signal?: AbortSignal };
+    function backupDeps(on: boolean, run: (o: RunOpts) => Promise<unknown>) {
+      const box = fakeBox();
+      const { d, saved } = deps(box, SAVED);
+      const handle = { run: jest.fn(run), state: jest.fn(), subscribe: jest.fn(() => () => {}) };
+      const backup = jest.fn(async () => handle);
+      Object.assign(d, { backup, autoBackup: jest.fn(async () => on) });
+      return { d, box, handle, backup, saved };
+    }
+    let appState: ((s: AppStateStatus) => void) | null;
+    beforeEach(() => {
+      appState = null;
+      jest.spyOn(AppState, 'addEventListener').mockImplementation((_t, fn) => {
+        appState = fn as (s: AppStateStatus) => void;
+        return { remove: () => (appState = null) } as never;
+      });
+    });
+    afterEach(() => jest.restoreAllMocks());
+
+    it('opening with automatic backup on starts a pass', async () => {
+      const t = backupDeps(true, async () => ({}));
+      const { result } = await start(t.d);
+      await waitFor(() => expect(t.handle.run).toHaveBeenCalledTimes(1));
+      expect(t.backup).toHaveBeenCalledWith(UNLOCKED, t.box, expect.any(Function));
+      expect(result.current.backup).toBe(t.handle);
+    });
+
+    it('automatic backup off: no pass', async () => {
+      const t = backupDeps(false, async () => ({}));
+      const { result } = await start(t.d);
+      await waitFor(() => expect(result.current.backup).toBe(t.handle));
+      expect(t.handle.run).not.toHaveBeenCalled();
+    });
+
+    it('back in the foreground runs a pass; going to the background stops it', async () => {
+      const signals: AbortSignal[] = [];
+      const t = backupDeps(true, async (o) => {
+        signals.push(o.signal!);
+        return {};
+      });
+      await start(t.d);
+      await waitFor(() => expect(t.handle.run).toHaveBeenCalledTimes(1));
+      await act(async () => appState!('background'));
+      expect(signals[0]!.aborted).toBe(true);
+      await act(async () => appState!('active'));
+      await waitFor(() => expect(t.handle.run).toHaveBeenCalledTimes(2));
+      expect(signals[1]!.aborted).toBe(false);
+    });
+
+    it('a backup that finds the phone revoked shows pairing, the box forgotten', async () => {
+      const t = backupDeps(true, async () => {
+        throw new ClientError('revoked');
+      });
+      const { result } = await start(t.d);
+      await waitFor(() => expect(result.current.state).toBe('revoked'));
+      expect(t.saved()).toBeUndefined();
+      expect(result.current.unlocked).toBeNull();
+      expect(result.current.backup).toBeNull();
+    });
+
+    it('backUpNow runs a pass even with automatic backup off', async () => {
+      const t = backupDeps(false, async () => ({}));
+      const { result } = await start(t.d);
+      await waitFor(() => expect(result.current.backup).toBe(t.handle));
+      await act(async () => result.current.backUpNow());
+      expect(t.handle.run).toHaveBeenCalledTimes(1);
+    });
   });
 });

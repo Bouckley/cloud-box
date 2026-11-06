@@ -7,6 +7,7 @@
     "@cloudbox/crypto": "workspace:*",
     "@expo/ui": "~58.0.27",
     "expo": "~58.0.23",
+    "expo-background-task": "~58.0.12",
     "expo-camera": "~58.0.14",
     "expo-constants": "~58.0.15",
     "expo-dev-client": "~58.0.18",
@@ -17,6 +18,7 @@
     "expo-image-manipulator": "~58.0.16",
     "expo-linking": "~58.0.16",
     "expo-media-library": "~58.0.13",
+    "expo-network": "~58.0.4",
     "expo-router": "~58.0.30",
     "expo-secure-store": "~58.0.2",
     "expo-splash-screen": "~58.0.13",
@@ -24,6 +26,7 @@
     "expo-status-bar": "~58.0.4",
     "expo-symbols": "~58.0.4",
     "expo-system-ui": "~58.0.7",
+    "expo-task-manager": "~58.0.13",
     "expo-video-thumbnails": "~58.0.2",
     "react": "19.3.0",
     "react-native": "0.88.1",
@@ -42,13 +45,14 @@
     "jest": "^30.5.2",
     "jest-expo": "^58.0.14",
     "typescript": "~6.0.3",
-    "whatwg-fetch": "3.6.20"
+    "whatwg-fetch": "3.6.20",
+    "@cloudbox/testbox": "workspace:*"
   },
   "scripts": {
     "start": "expo start",
     "android": "expo run:android --variant debug",
     "ios": "expo run:ios",
-    "test": "jest",
+    "test": "jest && vitest run",
     "typecheck": "tsc --noEmit -p ."
   },
   "private": true

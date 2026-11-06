@@ -7,5 +7,6 @@ module.exports = {
     '/node_modules/react-native-reanimated/plugin/',
     '/node_modules/@react-native/babel-preset/',
   ],
-  testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/'],
+  // *.box.test.ts run under Vitest against a real boxd (vitest.config.ts).
+  testPathIgnorePatterns: ['/node_modules/', '/android/', '/ios/', '\\.box\\.test\\.ts$'],
 };

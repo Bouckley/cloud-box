@@ -50,6 +50,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     'react-native-libsodium',
     // The local backup index (ids, hashes and flags only; ADR 0011).
     'expo-sqlite',
+    // The overnight backup (iOS BGTaskScheduler; ADR 0011).
+    'expo-background-task',
     [
       'expo-camera',
       {

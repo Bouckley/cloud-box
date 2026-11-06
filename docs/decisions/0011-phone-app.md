@@ -30,8 +30,13 @@ Several things the web never needed have to be decided.
   `sodium.native.ts` over `react-native-libsodium`, patched with `pnpm patch`
   to add the calls it lacks (secretstream push/pull, streaming SHA-256 and
   BLAKE2b) in its shared C++ JSI file, so one patch serves iOS and Android.
-  `is_zero` is plain TypeScript. An E2E-only screen in the app runs every
-  crypto vector on the device.
+  `is_zero` is plain TypeScript. Metro does not swap `.native.ts` in for an
+  import that names `./sodium.ts`, so the app's `metro.config.js` redirects
+  that one file. react-native-libsodium takes AEAD associated data only as a
+  string; ours is always printable ASCII (ADR 0003), so the binding passes it
+  as a string and refuses anything else. Vitest runs every vector through
+  `sodium.native.ts` over a fake of the library; an E2E-only screen in the
+  app runs every crypto vector on the device.
 - **Pinned HTTPS.** Browsers cannot pin the box's self-signed certificate;
   the app can. Our Expo module `cloudbox-native` makes each request through
   a session that accepts the server only when SHA-256 of its leaf

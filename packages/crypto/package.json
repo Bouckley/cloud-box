@@ -17,6 +17,15 @@
   },
   "devDependencies": {
     "@types/libsodium-wrappers-sumo": "^0.8.2",
-    "@types/node": "^26.6.6"
+    "@types/node": "^26.6.6",
+    "react-native-libsodium": "1.7.0"
+  },
+  "peerDependencies": {
+    "react-native-libsodium": "1.7.0"
+  },
+  "peerDependenciesMeta": {
+    "react-native-libsodium": {
+      "optional": true
+    }
   }
 }

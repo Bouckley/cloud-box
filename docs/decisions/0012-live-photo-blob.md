@@ -13,14 +13,17 @@ good once Recently Deleted empties. The owner chose to keep it.
 
 - A fourth role, `live`: the paired video of a Live Photo, encrypted with
   the item's file key like every blob, associated data
-  `cloudbox/v1/item/<itemId>/blob/live` (ADR 0003 pattern).
+  `cloudbox/v1/item/<itemId>/live` (ADR 0003's pattern, as for `/original`,
+  `/preview` and `/thumb`).
 - Optional, and only on an item that also has an `original` (the still).
   The box refuses `live` without `original` (`400 invalid_request`).
 - One item, one dedupe hash (of the still), one metadata record; `mime` is
   the still's. The phone uploads both in one item or neither.
 - Migration `0004_live_role.sql` rebuilds `item_blobs` with the new role in
   its `CHECK` (SQLite cannot alter a check), copying every row.
-- The crypto vectors gain an `itemBlob` row for `live` (additions only).
+- The crypto vectors gain an `itemBlob` row for `live` (additions only:
+  `gen-vectors --add-missing` appends rows to a section it reproduces
+  byte-for-byte).
 
 ## Consequences
 

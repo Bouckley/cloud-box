@@ -3,6 +3,12 @@ packages:
   - web
   - e2e
 
+allowBuilds:
+  react-native-libsodium: true
+
+patchedDependencies:
+  react-native-libsodium@1.7.0: patches/react-native-libsodium@1.7.0.patch
+
 peerDependencyRules:
   allowedVersions:
     # openapi-typescript 7.13 declares typescript ^5 but generates correctly with 6.

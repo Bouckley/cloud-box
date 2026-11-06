@@ -2,8 +2,8 @@
 // Run once and commit the output: `pnpm --filter @cloudbox/crypto gen-vectors`.
 // Refuses to overwrite the committed file unless --force is passed, because
 // changing vectors means every client must agree on the change (CLAUDE.md).
-// --add-missing keeps every existing section byte-for-byte and only adds
-// sections the file does not have yet.
+// --add-missing keeps every existing row byte-for-byte and only adds sections
+// the file does not have yet, or rows at the end of a section it reproduces.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,6 +130,7 @@ const ad = [
   ['itemBlob', [ID, 'original'], adFor.itemBlob(ID, 'original')],
   ['itemBlob', [ID, 'preview'], adFor.itemBlob(ID, 'preview')],
   ['itemBlob', [ID, 'thumb'], adFor.itemBlob(ID, 'thumb')],
+  ['itemBlob', [ID, 'live'], adFor.itemBlob(ID, 'live')],
 ].map(([fn, args, bytes]) => ({ fn, args, ad: new TextDecoder().decode(bytes as Uint8Array) }));
 
 // What a device signs to log in; the box rebuilds the message in Go and verifies it.
@@ -240,7 +241,18 @@ if (addMissing && existsSync(out)) {
   const added = Object.keys(generated).filter((k) => !(k in existing));
   vectors = { ...existing };
   for (const k of added) vectors[k] = generated[k as keyof typeof generated];
+  // A deterministic section (same rows every run) may also grow: new rows are
+  // appended when every existing row is reproduced byte-for-byte first.
+  const grown: string[] = [];
+  for (const [k, gen] of Object.entries(generated)) {
+    const old = existing[k];
+    if (!Array.isArray(old) || !Array.isArray(gen) || gen.length <= old.length) continue;
+    if (JSON.stringify(gen.slice(0, old.length)) !== JSON.stringify(old)) continue;
+    vectors[k] = [...old, ...gen.slice(old.length)];
+    grown.push(`${k} +${gen.length - old.length}`);
+  }
   console.log(added.length ? `adding sections: ${added.join(', ')}` : 'no missing sections');
+  console.log(grown.length ? `adding rows: ${grown.join(', ')}` : 'no missing rows');
 }
 mkdirSync(dirname(out), { recursive: true });
 writeFileSync(out, JSON.stringify(vectors, null, 2) + '\n');

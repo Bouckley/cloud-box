@@ -48,6 +48,8 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     'expo-secure-store',
     'react-native-libsodium',
+    // The local backup index (ids, hashes and flags only; ADR 0011).
+    'expo-sqlite',
     [
       'expo-camera',
       {

@@ -15,7 +15,7 @@ export const COPY = {
   expired: 'This code has expired. Make a new one on your computer.',
   newer: 'This code is for a newer version of Cloud Box. Update the app.',
   unreachable: "Can't reach your box. Make sure this iPhone is on your home Wi-Fi.",
-  // Not in the Copy table (owner to approve): an empty field, and anything else.
+  // M3 Copy table, "Pair, more" (owner approved 2026-11-06).
   empty: 'Type your box password.',
   general: 'Something went wrong. Try again.',
   invalid: "That isn't a Cloud Box code. Scan the code under Box › Add a device.",

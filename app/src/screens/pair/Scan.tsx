@@ -10,8 +10,7 @@ import { FieldError } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
 import { pairProblem } from './Password';
 
-// M3 Copy table, "Pair, start" (camera hint). The refused-camera lines are
-// not in the table yet (owner to approve).
+// M3 Copy table, "Pair, start" (camera hint) and "Pair, more" (camera refused).
 export const COPY = {
   hint: 'Point the camera at the code on your computer.',
   noCamera: "Cloud Box can't use the camera.",

@@ -10,7 +10,7 @@ const OPTIONS: SecureStore.SecureStoreOptions = {
 };
 
 /** A KeyValueStore over expo-secure-store. Values are JSON; keys get a prefix. */
-function secureStore(prefix: string): KeyValueStore {
+export function secureStore(prefix: string): KeyValueStore {
   const key = (k: string) => {
     if (!/^[A-Za-z0-9._-]+$/.test(k)) throw new Error('invalid store key');
     return `cloudbox.${prefix}.${k}`;

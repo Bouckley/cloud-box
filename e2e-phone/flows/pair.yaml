@@ -1,0 +1,53 @@
+# Pairing by QR (Task 7, journey 1 on the phone). The QR's link is opened
+# directly (a camera scan feeds the same parser). A link whose fingerprint
+# isn't the box's can't connect and doesn't use up the code; the real one
+# pairs, asks for photo access and lands on Photos. Reopened, the app goes
+# straight in with no password.
+appId: com.bouckley.cloudbox
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Connect to your box'
+- assertVisible: 'Scan the code'
+
+- openLink: '${WRONG_PAIR_LINK}'
+- assertVisible: 'Type your box password'
+- tapOn:
+    label: 'Password'
+- inputText: '${PASSWORD}'
+- tapOn: 'Connect'
+- extendedWaitUntil:
+    visible: "Can't reach your box. Make sure this iPhone is on your home Wi-Fi."
+    timeout: 30000
+
+- openLink: '${PAIR_LINK}'
+- assertVisible: 'Type your box password'
+- tapOn:
+    label: 'Password'
+- inputText: 'not the password'
+- tapOn: 'Connect'
+- extendedWaitUntil:
+    visible: "That password isn't right."
+    timeout: 60000
+- eraseText: 64
+- inputText: '${PASSWORD}'
+- tapOn: 'Connect'
+- extendedWaitUntil:
+    visible: 'Back up all your photos'
+    timeout: 60000
+- tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Allow.*'
+    commands:
+      - tapOn: 'Allow.*'
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 30000
+
+- stopApp
+- launchApp
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 30000
+- assertNotVisible: 'Type your box password'

@@ -3,14 +3,14 @@
 // Starts a sim boxd on 127.0.0.1:8443, sets up an account through core, makes
 // a pairing link for the emulator's view of the host (Android 10.0.2.2, iOS
 // simulator 127.0.0.1), optionally seeds N photos, and runs Maestro with
-// PAIR_LINK, PASSWORD, BOX_DEV and the pinning values (BOX_ADDR,
+// PAIR_LINK, WRONG_PAIR_LINK, PASSWORD, BOX_DEV and the pinning values (BOX_ADDR,
 // BOX_DEAD_ADDR, CERT_SHA256, WRONG_CERT_SHA256). Prints step names only: never the
 // password, the link or the code.
 import { spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readdirSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { Box } from '@cloudbox/core';
+import { Box, pairLink } from '@cloudbox/core';
 import { nodePlatform } from '@cloudbox/core/testing';
 import { ready } from '@cloudbox/crypto';
 import { startBoxd } from '@cloudbox/testbox';
@@ -86,9 +86,12 @@ try {
   const { code: pairing } = await me.createPairingCode();
   const info = await Box.connect(box.baseUrl, p).info();
   const host = args.platform === 'android' ? '10.0.2.2' : '127.0.0.1';
-  const link =
-    `cloudbox://pair?v=1&a=${encodeURIComponent(`${host}:${PORT}`)}` +
-    `&f=${info.certSha256}&c=${encodeURIComponent(pairing)}`;
+  const wrongCert = createHash('sha256').update(info.certSha256).digest('hex');
+  const pair = { v: 1 as const, addresses: [`${host}:${PORT}`], code: pairing };
+  const link = pairLink({ ...pair, certSha256: info.certSha256 });
+  // The same code with a fingerprint that isn't the box's: refused before the
+  // code is sent, so the real link still works after it (pair.yaml).
+  const wrongLink = pairLink({ ...pair, certSha256: wrongCert });
 
   if (args.apk) must(run('adb', ['install', '-r', fromCaller(args.apk)]), 'adb install');
   if (args.seed > 0) {
@@ -117,6 +120,8 @@ try {
       '-e',
       `PAIR_LINK=${link}`,
       '-e',
+      `WRONG_PAIR_LINK=${wrongLink}`,
+      '-e',
       `PASSWORD=${PASSWORD}`,
       '-e',
       `BOX_DEV=https://${host}:${PORT}`,
@@ -129,7 +134,7 @@ try {
       '-e',
       `CERT_SHA256=${info.certSha256}`,
       '-e',
-      `WRONG_CERT_SHA256=${createHash('sha256').update(info.certSha256).digest('hex')}`,
+      `WRONG_CERT_SHA256=${wrongCert}`,
       ...args.flows.map(fromCaller),
     ],
     true,

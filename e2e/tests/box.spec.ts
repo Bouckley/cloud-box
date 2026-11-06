@@ -24,6 +24,7 @@ test('box: storage, copies, add a device, change password, lock, revoke', async 
   page,
   box,
   browser,
+  api,
 }) => {
   await watchCsp(page);
   await setUpThroughUi(page, box, { name: 'Laptop browser' });
@@ -53,6 +54,19 @@ test('box: storage, copies, add a device, change password, lock, revoke', async 
   const code = await addDeviceCode(page);
   await expect(addCard).toContainText('Then type this code.');
   await expect(page.getByRole('img', { name: 'QR code for the pairing code' })).toBeVisible();
+  // The QR is the phone's pair link: this code, where the box answers and
+  // the certificate it serves (ADR 0011).
+  const link = await page.locator('[data-pair-link]').getAttribute('data-pair-link');
+  const info = (await (await api.get(`${box.url}/v1/info`)).json()) as {
+    certSha256: string;
+    addresses: string[];
+  };
+  const q = new URL(link ?? '').searchParams;
+  expect(link?.startsWith('cloudbox://pair?')).toBe(true);
+  expect(q.get('v')).toBe('1');
+  expect(q.get('c')).toBe(code);
+  expect(q.get('f')).toBe(info.certSha256);
+  expect(q.get('a')).toBe(info.addresses.join(','));
   await expect(page.getByText(/^Valid until /)).toBeVisible();
   await expect(page.getByRole('button', { name: 'Make a new code' })).toBeVisible();
   await expectAccessible(page);

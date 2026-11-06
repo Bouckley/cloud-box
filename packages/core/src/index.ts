@@ -10,6 +10,7 @@ export {
 } from './account.ts';
 export { DeviceKeys, type DeviceRecord } from './device.ts';
 export { BoxError, ClientError, MIN_PASSWORD, type ClientErrorCode } from './errors.ts';
+export { pairLink, parsePairLink, type PairLink } from './pairLink.ts';
 export type { KeyValueStore, Platform } from './platform.ts';
 export type { AuthedClient } from './transport.ts';
 export {

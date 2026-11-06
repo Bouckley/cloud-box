@@ -48,6 +48,24 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
     ],
     'expo-secure-store',
     'react-native-libsodium',
+    [
+      'expo-camera',
+      {
+        cameraPermission: 'Cloud Box uses the camera only to scan the code from your computer.',
+        // Scanning only: no microphone, no recording.
+        microphonePermission: false,
+        recordAudioAndroid: false,
+      },
+    ],
+    [
+      'expo-media-library',
+      {
+        photosPermission: 'Cloud Box backs up your photos and videos to your own box at home.',
+        // The app never saves into the library.
+        savePhotosPermission: false,
+        isAccessMediaLocationEnabled: true,
+      },
+    ],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   owner: 'bouckley',

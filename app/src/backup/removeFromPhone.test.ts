@@ -257,7 +257,12 @@ describe('moveToTrash', () => {
       durationMs: null,
     };
     const runner = new BackupRunner({
-      library: { upload, setFavourite: jest.fn(), roots: () => ({ photos: 'p', files: 'f' }) },
+      library: {
+        upload,
+        setFavourite: jest.fn(),
+        restore: jest.fn(),
+        roots: () => ({ photos: 'p', files: 'f' }),
+      },
       index: t.index,
       assets: async function* () {
         yield asset;

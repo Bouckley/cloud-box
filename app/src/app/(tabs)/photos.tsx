@@ -45,6 +45,7 @@ export default function Photos() {
         onOpen={(id) => router.push({ pathname: '/photo/[id]', params: { id } })}
         onRefresh={() => void onRefresh()}
         onBackup={() => router.push('/backup')}
+        onUpload={() => router.push('/upload')}
         onAddToAlbum={(items) => {
           setLast('album');
           picker.start(items);

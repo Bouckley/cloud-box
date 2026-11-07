@@ -20,6 +20,7 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     onSave: jest.fn(),
     onAddToAlbum: jest.fn(),
     onDelete: jest.fn(),
+    onUpload: jest.fn(),
     canSave: true,
     said: '',
     refreshing: false,
@@ -146,5 +147,11 @@ describe('PhotosView', () => {
   it('shows how saving is going', async () => {
     await show(snap([photo('a', '2026-11-03T14:00:00Z')]), { said: 'Saving 1 of 2…' });
     expect(screen.getByText('Saving 1 of 2…')).toBeOnTheScreen();
+  });
+
+  it('Upload opens the photo chooser, even before any photo is on the box', async () => {
+    const p = await show(snap([]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Upload' }));
+    expect(p.onUpload).toHaveBeenCalled();
   });
 });

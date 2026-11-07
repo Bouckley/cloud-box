@@ -10,6 +10,7 @@ import { FreeUpSpaceView } from '../screens/FreeUpSpace';
 import { AlbumsView } from '../screens/albums/Albums';
 import { AlbumView } from '../screens/albums/AlbumView';
 import { PhotosView } from '../screens/photos/Photos';
+import { ChoosePhotosView } from '../screens/upload/ChoosePhotos';
 import { Viewer } from '../screens/photos/Viewer';
 import type { Thumbs } from '../thumbs';
 import { DeleteSheet } from './DeleteSheet';
@@ -35,6 +36,7 @@ const SCREENS: Record<string, () => ReactElement> = {
       onSave={noop}
       onAddToAlbum={noop}
       onDelete={noop}
+      onUpload={noop}
       canSave={false}
       said=""
       refreshing={false}
@@ -91,6 +93,26 @@ const SCREENS: Record<string, () => ReactElement> = {
       said=""
     />
   ),
+  'Upload photos': () => (
+    <ChoosePhotosView
+      assets={[
+        {
+          id: 'A1',
+          mediaType: 'photo' as const,
+          creationTime: 0,
+          modificationTime: 0,
+          isFavorite: false,
+          isLivePhoto: false,
+          width: 4,
+          height: 3,
+          durationMs: null,
+        },
+      ]}
+      onBox={new Set()}
+      onUpload={async () => ({ uploaded: 0, skipped: 0, failed: 0, stoppedEarly: false })}
+      onClose={noop}
+    />
+  ),
   Backup: () => (
     <BackupView
       state={{ total: 120, done: 40, waiting: null, running: false }}
@@ -98,6 +120,7 @@ const SCREENS: Record<string, () => ReactElement> = {
       onAuto={noop}
       onFreeUp={noop}
       onBackUpNow={noop}
+      onUpload={noop}
       onClose={noop}
     />
   ),

@@ -45,11 +45,13 @@ type Upload = { name: string; collectionId: string; live?: string; favourite?: b
 function fakeLibrary() {
   const uploads: Upload[] = [];
   const favourites: [string, boolean][] = [];
+  const restored: string[] = [];
   const results = new Map<string, () => Promise<UploadResult>>();
   let n = 0;
   return {
     uploads,
     favourites,
+    restored,
     results,
     roots: () => ({ photos: PHOTOS, files: 'col-files' }),
     async upload(
@@ -70,6 +72,9 @@ function fakeLibrary() {
     },
     async setFavourite(id: string, on: boolean) {
       favourites.push([id, on]);
+    },
+    async restore(ids: string[]) {
+      restored.push(...ids);
     },
   };
 }
@@ -303,5 +308,63 @@ describe('BackupRunner', () => {
     stop();
     expect(seen).toContain(1);
     expect(seen.at(-1)).toBe(2);
+  });
+
+  describe('chosen photos', () => {
+    it('uploads only the chosen ones', async () => {
+      const t = await setup([asset('A1'), asset('A2'), asset('A3')]);
+      const r = await t.runner.run({ only: ['A3', 'A1'] });
+      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg', 'A3.jpg']);
+      expect(r).toMatchObject({ uploaded: 2, failed: 0 });
+      expect(await t.index.get('A2')).toBeNull();
+    });
+
+    it('one already on the box is not sent twice', async () => {
+      const t = await setup([asset('A1')]);
+      await t.runner.run({});
+      const r = await t.runner.run({ only: ['A1'] });
+      expect(t.library.uploads).toHaveLength(1);
+      expect(r).toMatchObject({ uploaded: 0, skipped: 1 });
+    });
+
+    it('one moved to Trash from this iPhone goes up again when chosen', async () => {
+      const t = await setup([asset('A1'), asset('A2')]);
+      await t.index.markNever('A1');
+      await t.index.markNever('A2');
+      await t.runner.run({ only: ['A1'] });
+      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg']);
+      expect(await t.index.get('A1')).toMatchObject({ state: 'uploaded' });
+      expect(await t.index.get('A2')).toMatchObject({ state: 'never' });
+    });
+
+    it("one in the box's Trash is restored, so it shows in Photos", async () => {
+      const t = await setup([asset('A1')]);
+      t.library.results.set('A1.jpg', async () => ({
+        kind: 'duplicate',
+        itemId: 'old-1',
+        trashed: true,
+      }));
+      await t.runner.run({ only: ['A1'] });
+      expect(t.library.restored).toEqual(['old-1']);
+    });
+
+    it('a full pass already running: the chosen ones go after it', async () => {
+      const t = await setup([asset('A1'), asset('A2')]);
+      await t.index.markNever('A2');
+      const full = t.runner.run({});
+      const chosen = t.runner.run({ only: ['A2'] });
+      expect(chosen).not.toBe(full);
+      await Promise.all([full, chosen]);
+      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg', 'A2.jpg']);
+    });
+
+    it('a full pass asked for during a chosen one runs after it', async () => {
+      const t = await setup([asset('A1'), asset('A2')]);
+      const chosen = t.runner.run({ only: ['A2'] });
+      const full = t.runner.run({});
+      expect((await chosen).uploaded).toBe(1);
+      expect((await full).uploaded).toBe(1);
+      expect(t.library.uploads.map((u) => u.name)).toEqual(['A2.jpg', 'A1.jpg']);
+    });
   });
 });

@@ -17,6 +17,7 @@ export const COPY = {
   autoDetail: 'On your home Wi-Fi, mostly at night while charging.',
   autoOff: 'Automatic backup is off. Turn it on to back up new photos.',
   freeUp: 'Free up space',
+  upload: 'Upload photos',
   now: 'Back up now',
   running: 'Backing up…',
 };
@@ -31,6 +32,7 @@ export function BackupView({
   onAuto,
   onFreeUp,
   onBackUpNow,
+  onUpload,
   onClose,
 }: {
   /** Null until the backup has counted the phone's photos. */
@@ -41,6 +43,8 @@ export function BackupView({
   onFreeUp: () => void;
   /** Uploads what's left now, whether or not automatic backup is on. */
   onBackUpNow: () => void;
+  /** Opens Upload photos (choose from this iPhone). */
+  onUpload: () => void;
   onClose: () => void;
 }) {
   const t = type();
@@ -105,7 +109,10 @@ export function BackupView({
         <Text style={[styles.offLine, { fontSize: t.sm }]}>{COPY.autoOff}</Text>
       ) : null}
 
-      {[{ label: COPY.freeUp, onPress: onFreeUp }].map((l) => (
+      {[
+        { label: COPY.upload, onPress: onUpload },
+        { label: COPY.freeUp, onPress: onFreeUp },
+      ].map((l) => (
         <Pressable
           key={l.label}
           accessibilityRole="button"

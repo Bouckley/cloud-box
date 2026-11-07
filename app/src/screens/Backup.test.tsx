@@ -17,6 +17,7 @@ async function show(over: Partial<Parameters<typeof BackupView>[0]> = {}) {
     onAuto: jest.fn(),
     onFreeUp: jest.fn(),
     onBackUpNow: jest.fn(),
+    onUpload: jest.fn(),
     onClose: jest.fn(),
     ...over,
   };
@@ -97,5 +98,11 @@ describe('BackupView', () => {
     expect(p.onFreeUp).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(p.onClose).toHaveBeenCalled();
+  });
+
+  it('Upload photos opens the photo chooser', async () => {
+    const p = await show();
+    await fireEvent.press(screen.getByRole('button', { name: 'Upload photos' }));
+    expect(p.onUpload).toHaveBeenCalled();
   });
 });

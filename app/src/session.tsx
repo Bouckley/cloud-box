@@ -18,7 +18,7 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { autoBackup } from './backup/autoBackup';
-import type { BackupRunner } from './backup/runner';
+import type { BackupRunner, PassResult } from './backup/runner';
 import { addressedFetch, BoxAddress } from './net/boxAddress';
 import { phonePlatform, secureStore } from './platform';
 
@@ -55,6 +55,11 @@ type SessionValue = {
   backup: BackupHandle | null;
   /** Starts a pass now (as when automatic backup is turned on). */
   backUpNow(): void;
+  /**
+   * Uploads the phone photos the person chose, whether or not automatic
+   * backup is on; after any pass already running.
+   */
+  uploadChosen(assetIds: string[]): Promise<PassResult>;
   /** The safety banner's input: the box's status, asked every 30 s while open. */
   banner: BannerInput;
   /** Asks the box for its status now (pull to refresh). */
@@ -354,6 +359,22 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
     if (handle.current) runPass(handle.current);
   }, [runPass]);
 
+  const uploadChosen = useCallback(
+    async (assetIds: string[]) => {
+      const h = handle.current;
+      if (!h) throw new ClientError('not_paired');
+      // Stops between files when the app goes to the background, as a pass does.
+      if (!pass.current || pass.current.signal.aborted) pass.current = new AbortController();
+      try {
+        return await h.run({ only: assetIds, signal: pass.current.signal });
+      } catch (e) {
+        if (e instanceof ClientError && e.code === 'revoked') void revoked();
+        throw e;
+      }
+    },
+    [revoked],
+  );
+
   const retry = useCallback(() => {
     setState('loading');
     setAttempt((n) => n + 1);
@@ -367,6 +388,7 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       retry,
       backup,
       backUpNow,
+      uploadChosen,
       banner,
       refreshStatus,
       boxDrive,
@@ -380,6 +402,7 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       retry,
       backup,
       backUpNow,
+      uploadChosen,
       banner,
       refreshStatus,
       boxDrive,

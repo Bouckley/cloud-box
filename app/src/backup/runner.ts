@@ -20,8 +20,8 @@ export type PassResult = {
 };
 
 export type RunnerDeps = {
-  library: Pick<Library, 'upload' | 'setFavourite' | 'roots'>;
-  index: Pick<BackupIndex, 'get' | 'put' | 'counts'>;
+  library: Pick<Library, 'upload' | 'setFavourite' | 'roots' | 'restore'>;
+  index: Pick<BackupIndex, 'get' | 'put' | 'counts' | 'unmarkNever'>;
   assets: () => AsyncIterable<PhoneAsset>;
   open: (a: PhoneAsset) => Promise<OpenedAsset>;
   media: MediaAdapter;
@@ -33,6 +33,13 @@ export type RunnerDeps = {
 };
 
 type Job = { kind: 'upload'; a: PhoneAsset } | { kind: 'favourite'; a: PhoneAsset; row: Row };
+
+export type RunOptions = {
+  deadline?: number;
+  signal?: AbortSignal;
+  /** Phone asset ids the person chose to upload: only these, even ones trashed from the phone. */
+  only?: string[];
+};
 
 const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
 
@@ -67,6 +74,7 @@ export class BackupRunner {
   #state: BackupState = { total: 0, done: 0, waiting: null, running: false };
   #listeners = new Set<() => void>();
   #pass: Promise<PassResult> | null = null;
+  #kind: 'all' | 'only' | null = null;
 
   constructor(d: RunnerDeps) {
     this.#d = d;
@@ -81,10 +89,19 @@ export class BackupRunner {
     return () => this.#listeners.delete(fn);
   }
 
-  /** Runs a pass; while one is running, a second call shares it. */
-  run(o: { deadline?: number; signal?: AbortSignal } = {}): Promise<PassResult> {
-    this.#pass ??= this.#run(o).finally(() => {
+  /**
+   * Runs a pass. While a full pass runs, another full one shares it; chosen
+   * photos, or a full pass asked for during a chosen one, wait their turn.
+   */
+  run(o: RunOptions = {}): Promise<PassResult> {
+    if (this.#pass) {
+      if (!o.only && this.#kind === 'all') return this.#pass;
+      return this.#pass.catch(() => undefined).then(() => this.run(o));
+    }
+    this.#kind = o.only ? 'only' : 'all';
+    this.#pass = this.#run(o).finally(() => {
       this.#pass = null;
+      this.#kind = null;
       this.#set({ running: false });
     });
     return this.#pass;
@@ -100,7 +117,7 @@ export class BackupRunner {
     this.#set({ total: c.total, done: c.uploaded });
   }
 
-  async #run(o: { deadline?: number; signal?: AbortSignal }): Promise<PassResult> {
+  async #run(o: RunOptions): Promise<PassResult> {
     const d = this.#d;
     const now = d.now ?? Date.now;
     const r: PassResult = { uploaded: 0, skipped: 0, failed: 0, stoppedEarly: false };
@@ -117,10 +134,17 @@ export class BackupRunner {
 
     // First note every photo, so the count is right from the start.
     const jobs: Job[] = [];
+    const chosen = o.only ? new Set(o.only) : null;
     for await (const a of d.assets()) {
+      if (chosen && !chosen.has(a.id)) continue;
       const row = await d.index.get(a.id);
-      if (row?.state === 'never') {
+      // Trashed from the phone: never again by itself, but a person may choose it.
+      if (row?.state === 'never' && !chosen) {
         r.skipped++;
+      } else if (row?.state === 'never') {
+        await d.index.unmarkNever(a.id);
+        await d.index.put(pendingRow(a));
+        jobs.push({ kind: 'upload', a });
       } else if (row?.state === 'uploaded' && row.modifiedAt === a.modificationTime) {
         r.skipped++;
         if (row.itemId && row.favourite !== a.isFavorite) jobs.push({ kind: 'favourite', a, row });
@@ -154,6 +178,10 @@ export class BackupRunner {
             ...(opened.live ? { live: opened.live } : {}),
             ...(o.signal ? { signal: o.signal } : {}),
           });
+          // Chosen, but in the box's Trash: bring it back, as they asked for it.
+          if (chosen && up.kind === 'duplicate' && up.trashed) {
+            await d.library.restore([up.itemId]);
+          }
           await d.index.put({
             ...pendingRow(a),
             state: 'uploaded',

@@ -54,7 +54,7 @@ export function barActions(
 
 /**
  * The Photos tab: every photo in every album, newest first, under the
- * safety banner. Backup is automatic, so there is nothing to upload here.
+ * safety banner. Upload chooses photos from this iPhone to send now.
  */
 export function PhotosView({
   snapshot,
@@ -67,6 +67,7 @@ export function PhotosView({
   onBackup,
   onAddToAlbum,
   onDelete,
+  onUpload,
   onSave,
   canSave,
   said,
@@ -86,6 +87,8 @@ export function PhotosView({
   onAddToAlbum: (items: ItemView[]) => void;
   /** Opens the delete sheet for the chosen photos. */
   onDelete: (items: ItemView[]) => void;
+  /** Opens Upload photos (choose from this iPhone). */
+  onUpload: () => void;
   /** Save (ADR 0013) the photos chosen while selecting. */
   onSave: (items: ItemView[]) => void;
   /** Save shows only while a drive is plugged into the box. */
@@ -107,15 +110,27 @@ export function PhotosView({
         <Text accessibilityRole="header" style={[styles.title, { fontSize: t.xl + 6 }]}>
           Photos
         </Text>
-        {items.length > 0 && !selected ? (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Select"
-            onPress={start}
-            style={({ pressed }) => [styles.select, pressed && styles.pressed]}
-          >
-            <Text style={[styles.selectText, { fontSize: t.body }]}>Select</Text>
-          </Pressable>
+        {!selected ? (
+          <View style={styles.actions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Upload"
+              onPress={onUpload}
+              style={({ pressed }) => [styles.select, pressed && styles.pressed]}
+            >
+              <Text style={[styles.selectText, { fontSize: t.body }]}>Upload</Text>
+            </Pressable>
+            {items.length > 0 ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel="Select"
+                onPress={start}
+                style={({ pressed }) => [styles.select, pressed && styles.pressed]}
+              >
+                <Text style={[styles.selectText, { fontSize: t.body }]}>Select</Text>
+              </Pressable>
+            ) : null}
+          </View>
         ) : null}
       </View>
       {said ? (
@@ -178,6 +193,7 @@ const styles = StyleSheet.create({
   },
   title: { color: color.ink, fontWeight: '700', letterSpacing: -0.4, marginBottom: space[1] },
   pressed: { opacity: 0.6 },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: space[1] },
   select: { minHeight: target, justifyContent: 'center', paddingHorizontal: space[3] },
   selectText: { color: color.safeStrong, fontWeight: '600' },
   said: { color: color.ink2, lineHeight: 21, paddingHorizontal: space[1] },

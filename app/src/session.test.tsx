@@ -274,7 +274,7 @@ describe('session', () => {
   });
 
   describe('backup', () => {
-    type RunOpts = { signal?: AbortSignal };
+    type RunOpts = { signal?: AbortSignal; only?: string[] };
     function backupDeps(on: boolean, run: (o: RunOpts) => Promise<unknown>) {
       const box = fakeBox();
       const { d, saved } = deps(box, SAVED);
@@ -343,6 +343,20 @@ describe('session', () => {
       await waitFor(() => expect(result.current.backup).toBe(t.handle));
       await act(async () => result.current.backUpNow());
       expect(t.handle.run).toHaveBeenCalledTimes(1);
+    });
+
+    it('uploading chosen photos runs a pass of just those, and says how it went', async () => {
+      const t = backupDeps(false, async () => ({ uploaded: 2, skipped: 0, failed: 0 }));
+      const { result } = await start(t.d);
+      await waitFor(() => expect(result.current.backup).toBe(t.handle));
+      let r: unknown;
+      await act(async () => {
+        r = await result.current.uploadChosen(['A1', 'A2']);
+      });
+      expect(t.handle.run).toHaveBeenCalledWith(
+        expect.objectContaining({ only: ['A1', 'A2'], signal: expect.any(AbortSignal) }),
+      );
+      expect(r).toMatchObject({ uploaded: 2 });
     });
   });
 

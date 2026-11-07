@@ -17,6 +17,7 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     onOpen: jest.fn(),
     onRefresh: jest.fn(),
     onTrash: jest.fn(),
+    onBackup: jest.fn(),
     refreshing: false,
     ...over,
   };
@@ -77,5 +78,17 @@ describe('PhotosView', () => {
     const p = await show(snap([]));
     await fireEvent.press(screen.getByRole('button', { name: 'Trash' }));
     expect(p.onTrash).toHaveBeenCalled();
+  });
+
+  it('the banner and the not-backed-up line open Backup', async () => {
+    const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]), {
+      backup: { total: 5, done: 4, waiting: null, running: true },
+    });
+    await fireEvent.press(screen.getByTestId('safety-banner'));
+    expect(p.onBackup).toHaveBeenCalledTimes(1);
+    const line = screen.getByRole('button', { name: "1 photo on this iPhone isn't backed up yet" });
+    await fireEvent.press(line);
+    expect(p.onBackup).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('safety-banner').props.accessibilityHint).toBe('Opens Backup');
   });
 });

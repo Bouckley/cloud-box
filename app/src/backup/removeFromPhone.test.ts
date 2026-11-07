@@ -53,13 +53,25 @@ async function setup(items: ItemView[], rows: Row[]) {
     if (answer) deleted.push(ids);
     return answer;
   });
+  // The phone's photos as they are now: each row's asset, unedited.
+  const phone = new Map(rows.map((r) => [r.assetId, { modificationTime: r.modifiedAt }]));
+  const state = { backup: true };
   return {
     index,
     library,
     deleted,
     deleteAssets,
+    phone,
+    unplugBackup: () => (state.backup = false),
     decline: () => (answer = false),
-    d: { library, index, deleteAssets, sharedLibrary: false as boolean | null },
+    d: {
+      library,
+      index,
+      deleteAssets,
+      sharedLibrary: false as boolean | null,
+      backupPresent: async () => state.backup,
+      phoneAsset: async (id: string) => phone.get(id) ?? null,
+    },
   };
 }
 
@@ -90,13 +102,17 @@ describe('removability', () => {
 describe('removeFromPhone', () => {
   it('remove from iPhone is refused for a verified item', async () => {
     const t = await setup([verified('i2')], [row('A2', 'i2')]);
-    expect(await removeFromPhone(['i2'], t.d)).toEqual({ removed: 0, kept: 1 });
+    expect(await removeFromPhone(['i2'], t.d)).toEqual({
+      removed: 0,
+      kept: 1,
+      reason: 'not_replicated',
+    });
     expect(t.deleteAssets).not.toHaveBeenCalled();
   });
 
   it('removes a replicated photo, checked against a fresh sync first', async () => {
     const t = await setup([replicated('i1')], [row('A1', 'i1')]);
-    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 1, kept: 0 });
+    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 1, kept: 0, reason: null });
     expect(t.library.calls[0]).toBe('sync');
     expect(t.deleted).toEqual([['A1']]);
   });
@@ -106,29 +122,89 @@ describe('removeFromPhone', () => {
     t.library.sync = async () => {
       t.library.set([verified('i1')]);
     };
-    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 0, kept: 1 });
+    expect(await removeFromPhone(['i1'], t.d)).toMatchObject({
+      removed: 0,
+      reason: 'not_replicated',
+    });
     expect(t.deleteAssets).not.toHaveBeenCalled();
   });
 
   it('shared library photos are never removed', async () => {
     const t = await setup([replicated('i1')], [row('A1', 'i1')]);
     for (const sharedLibrary of [true, null]) {
-      expect(await removeFromPhone(['i1'], { ...t.d, sharedLibrary })).toEqual({
+      expect(await removeFromPhone(['i1'], { ...t.d, sharedLibrary })).toMatchObject({
         removed: 0,
         kept: 1,
       });
     }
     await t.index.put({ ...row('A1', 'i1'), shared: true });
-    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 0, kept: 1 });
+    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 0, kept: 1, reason: 'shared' });
     expect(t.deleteAssets).not.toHaveBeenCalled();
   });
 
   it('declining the iOS prompt changes nothing', async () => {
     const t = await setup([replicated('i1')], [row('A1', 'i1')]);
     t.decline();
-    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 0, kept: 1 });
+    // Declined: the person chose; no reason to show.
+    expect(await removeFromPhone(['i1'], t.d)).toEqual({ removed: 0, kept: 1, reason: null });
     expect(await t.index.get('A1')).toEqual(row('A1', 'i1'));
     expect(t.library.calls).not.toContain(expect.stringMatching(/^trash/));
+  });
+});
+
+describe('removeFromPhone: only what the box fully holds', () => {
+  it('remove from iPhone is refused while the backup drive is missing', async () => {
+    // The box still calls the item replicated: its copy was made before the
+    // drive went (review C1). Only the box's status knows the drive is gone.
+    const t = await setup([replicated('i1')], [row('A1', 'i1')]);
+    t.unplugBackup();
+    expect(await removability(['i1'], t.d)).toEqual({ removable: [], reason: 'not_replicated' });
+    expect(await removeFromPhone(['i1'], t.d)).toEqual({
+      removed: 0,
+      kept: 1,
+      reason: 'not_replicated',
+    });
+    expect(t.deleteAssets).not.toHaveBeenCalled();
+  });
+
+  it("remove from iPhone keeps a Live Photo whose motion isn't on the box", async () => {
+    const t = await setup([replicated('i1')], [{ ...row('A1', 'i1'), lastError: 'missing_live' }]);
+    expect(await removeFromPhone(['i1'], t.d)).toMatchObject({
+      removed: 0,
+      reason: 'not_replicated',
+    });
+    expect(t.deleteAssets).not.toHaveBeenCalled();
+  });
+
+  it('remove from iPhone keeps a photo edited since its backup', async () => {
+    const t = await setup([replicated('i1')], [row('A1', 'i1')]);
+    t.phone.set('A1', { modificationTime: 99 });
+    expect(await removeFromPhone(['i1'], t.d)).toMatchObject({
+      removed: 0,
+      reason: 'not_replicated',
+    });
+    expect(t.deleteAssets).not.toHaveBeenCalled();
+  });
+
+  it('remove from iPhone keeps an item trashed on the box since the sheet opened', async () => {
+    const t = await setup([replicated('i1')], [row('A1', 'i1')]);
+    t.library.sync = async () => {
+      t.library.set([{ ...replicated('i1'), trashedAt: new Date() }]);
+    };
+    expect(await removeFromPhone(['i1'], t.d)).toMatchObject({ removed: 0 });
+    expect(t.deleteAssets).not.toHaveBeenCalled();
+  });
+
+  it('a photo deleted in the Photos app is not on this iPhone', async () => {
+    const t = await setup([replicated('i1')], [row('A1', 'i1')]);
+    t.phone.delete('A1');
+    expect(await removability(['i1'], t.d)).toEqual({ removable: [], reason: 'not_on_phone' });
+  });
+
+  it('removes every phone copy of a deduplicated item', async () => {
+    const t = await setup([replicated('i1')], [row('A1', 'i1'), row('A1b', 'i1')]);
+    expect(await removeFromPhone(['i1'], t.d)).toMatchObject({ removed: 1 });
+    expect(t.deleted.map((d) => [...d].sort())).toEqual([['A1', 'A1b']]);
   });
 });
 
@@ -147,6 +223,14 @@ describe('moveToTrash', () => {
     await moveToTrash(['i1'], t.d);
     expect(t.library.calls).toContain('trash i1');
     expect(await t.index.get('A1')).toMatchObject({ state: 'never' });
+  });
+
+  it('move to trash marks never for every phone copy of a deduped item', async () => {
+    const t = await setup([replicated('i1')], [row('A1', 'i1'), row('A1b', 'i1')]);
+    await moveToTrash(['i1'], t.d);
+    expect(await t.index.get('A1')).toMatchObject({ state: 'never' });
+    expect(await t.index.get('A1b')).toMatchObject({ state: 'never' });
+    expect(t.deleted.map((d) => [...d].sort())).toEqual([['A1', 'A1b']]);
   });
 
   it('a photo only on the box (from the web) just goes to Trash', async () => {

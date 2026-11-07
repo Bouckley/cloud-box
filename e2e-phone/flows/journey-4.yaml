@@ -3,7 +3,10 @@
 # simulator.
 appId: com.bouckley.cloudbox
 ---
-- runFlow: _backed-up-3.yaml
+- runFlow:
+    file: _backed-up.yaml
+    env:
+      N: '3'
 - tapOn:
     label: 'Photo, .*'
     index: 0

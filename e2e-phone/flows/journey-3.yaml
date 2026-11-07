@@ -3,7 +3,10 @@
 # Trash. run.ts --seed 3. Runs in Task 16 on the iOS simulator.
 appId: com.bouckley.cloudbox
 ---
-- runFlow: _backed-up-3.yaml
+- runFlow:
+    file: _backed-up.yaml
+    env:
+      N: '3'
 - tapOn:
     label: 'Photo, .*'
     index: 0

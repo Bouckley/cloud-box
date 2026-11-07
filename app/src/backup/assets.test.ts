@@ -1,4 +1,4 @@
-import { deletePhoneAssets, listAssets, openAsset, type PhoneAsset } from './assets';
+import { deletePhoneAssets, listAssets, openAsset, phoneAssetNow, type PhoneAsset } from './assets';
 
 jest.mock('expo-file-system', () => jest.requireActual('../../test/mocks/expoFileSystem'));
 
@@ -46,6 +46,18 @@ jest.mock('expo-media-library', () => {
       const f = mockLibrary.files[this.id];
       if (!f) throw new Error('no file');
       return f.uri;
+    }
+    // Throws for an asset that isn't in the library, as PhotoKit does.
+    private meta() {
+      const m = mockLibrary.items.find((i: { id: string }) => i.id === this.id);
+      if (!m) throw new Error('no asset');
+      return m;
+    }
+    async getModificationTime() {
+      return this.meta().modificationTime ?? null;
+    }
+    async getCreationTime() {
+      return this.meta().creationTime ?? null;
     }
     async getFilename() {
       return mockLibrary.files[this.id]?.filename ?? 'IMG.HEIC';
@@ -242,5 +254,21 @@ describe('deletePhoneAssets', () => {
   it('deletePhoneAssets is false when the person declines the iOS prompt', async () => {
     mockLibrary.declineDelete = true;
     await expect(deletePhoneAssets(['A1'])).resolves.toBe(false);
+  });
+});
+
+describe('phoneAssetNow', () => {
+  it('agrees with the listing on when a photo last changed', async () => {
+    mockLibrary.items = [meta(1, { modificationTime: 5000 }), meta(2, { modificationTime: null })];
+    const listed = new Map<string, number>();
+    for await (const a of listAssets()) listed.set(a.id, a.modificationTime);
+    for (const id of ['A1', 'A2']) {
+      expect(await phoneAssetNow(id)).toEqual({ modificationTime: listed.get(id) });
+    }
+  });
+
+  it('a photo gone from the phone is null', async () => {
+    mockLibrary.items = [];
+    expect(await phoneAssetNow('A1')).toBeNull();
   });
 });

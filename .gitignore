@@ -42,6 +42,6 @@ app/android/
 app/ios/
 app/.expo/
 app/expo-env.d.ts
-e2e-phone/fixtures/out/
+e2e-phone/fixtures/out*/
 *.tsbuildinfo
 app/modules/*/android/build/

@@ -68,6 +68,14 @@ describe('DeleteSheet', () => {
     expect(q.onTrash).toHaveBeenCalled();
   });
 
+  it('a removal the box refuses on the recheck stays open and says why', async () => {
+    const p = await show({ onRemove: jest.fn(async () => 'not_replicated' as const) });
+    await fireEvent.press(screen.getByRole('button', { name: REMOVE }));
+    expect(p.onClose).not.toHaveBeenCalled();
+    expect(screen.getByText('Not on the backup copy yet')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: REMOVE })).toBeDisabled();
+  });
+
   it('asks once about a Shared Library before the first removal', async () => {
     const p = await show({ reason: 'ask_shared' });
     await fireEvent.press(screen.getByRole('button', { name: REMOVE }));

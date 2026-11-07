@@ -1,0 +1,79 @@
+# Journey 5 on the phone (Task 12): Free up space removes only photos on the
+# backup copy, older than 30 days. run.ts --seed 12 --recent 2: ten photos
+# from 2024 and two from today. All 12 reach the backup copy; then the
+# backup drive is unplugged and one more old photo arrives, which reaches
+# the box (verified) but not the backup copy. While the drive is out,
+# nothing is offered: items still read replicated, but their copy is
+# unreachable (review C1, Task 12). With the drive back (and no replicate
+# job run, so the new photo stays verified), Free up space offers the ten,
+# not the two recent ones and not the new one: three stay on the phone.
+# Runs in Task 16 on the iOS simulator.
+appId: com.bouckley.cloudbox
+---
+- runFlow:
+    file: _backed-up.yaml
+    env:
+      N: '12'
+- runScript:
+    file: ../scripts/post.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      PATH: backup-out
+- runScript:
+    file: ../scripts/post.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      PATH: seed-old
+# The banner opens Backup; turning automatic backup off and on starts a pass
+# now, which finds the new photo.
+- tapOn:
+    id: 'safety-banner'
+- assertVisible: 'Backup'
+- tapOn:
+    label: 'Back up automatically'
+- tapOn:
+    label: 'Back up automatically'
+- extendedWaitUntil:
+    visible: 'All photos on this iPhone are backed up'
+    timeout: 120000
+- tapOn: 'Free up space'
+- extendedWaitUntil:
+    visible: "Nothing to remove yet. Photos can be removed once they're on the backup copy."
+    timeout: 60000
+- tapOn:
+    label: 'Back'
+- runScript:
+    file: ../scripts/post.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      PATH: backup-in
+- tapOn: 'Free up space'
+- extendedWaitUntil:
+    visible: 'Remove 10 photos from your iPhone and iCloud. They stay safe on your box.'
+    timeout: 60000
+- assertVisible: 'Photos from the last 30 days and your Favourites stay on this iPhone.'
+- tapOn: 'Remove 10 photos'
+# First time only: the Shared Library question (owner ruling, Task 11).
+- assertVisible: 'Do you use an iCloud Shared Library?'
+- tapOn: "No, I don't"
+# The system's own prompt: iOS "Delete", Android "Allow".
+- runFlow:
+    when:
+      visible: 'Allow'
+    commands:
+      - tapOn: 'Allow'
+- runFlow:
+    when:
+      visible: '.*[Dd]elete.*'
+    commands:
+      - tapOn:
+          text: 'Delete'
+          index: -1
+- extendedWaitUntil:
+    visible: "Removed 10 photos. They're in Recently Deleted on this iPhone for 30 days."
+    timeout: 30000
+- runScript:
+    file: ../scripts/phone-photos.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      COUNT: '3'

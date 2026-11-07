@@ -1,6 +1,6 @@
-# Shared start for journeys 3 and 4 (run.ts --seed 3): pair, allow photos,
-# turn on automatic backup, and wait until the box says all 3 are safe
-# (the box copies to its backup drive via JOBS_URL/replicate).
+# Shared start for journeys 3, 4 (run.ts --seed 3, N=3) and 5 (N=12): pair,
+# allow photos, turn on automatic backup, and wait until the box says all N
+# are safe (the box copies to its backup drive via JOBS_URL/replicate).
 appId: com.bouckley.cloudbox
 ---
 - launchApp:
@@ -30,7 +30,7 @@ appId: com.bouckley.cloudbox
 # Uploads finish, then the box copies them; refresh until the banner agrees.
 - repeat:
     while:
-      notVisible: 'All 3 photos are safe'
+      notVisible: 'All ${N} photos are safe'
     times: 30
     commands:
       - runScript:
@@ -41,4 +41,4 @@ appId: com.bouckley.cloudbox
           direction: DOWN
       - waitForAnimationToEnd:
           timeout: 4000
-- assertVisible: 'All 3 photos are safe'
+- assertVisible: 'All ${N} photos are safe'

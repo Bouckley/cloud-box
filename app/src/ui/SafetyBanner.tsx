@@ -1,8 +1,8 @@
 import { bannerText, numberText, type BannerInput, type BannerText } from '@cloudbox/core';
 import type { ReactElement } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BackupState } from '@/backup/runner';
-import { color, radius, space, type } from '@/theme/tokens';
+import { color, radius, space, target, type } from '@/theme/tokens';
 import {
   NoSignalIcon,
   ShieldCheckIcon,
@@ -41,22 +41,30 @@ export function SafetyBanner({
   input,
   now,
   photoCount,
+  onPress,
 }: {
   input: BannerInput;
   now: Date;
   photoCount?: number | null;
+  /** Opens the Backup page (spec, Modes). */
+  onPress?: () => void;
 }) {
   const b = bannerText(input, { now, photoCount, device: 'iPhone' });
   const tone = TONE[b.tone];
   const t = type('full');
   const Icon = ICONS[b.icon];
   const attention = b.tone === 'attention';
+  const Box = onPress ? Pressable : View;
   return (
-    <View
+    <Box
       testID="safety-banner"
       accessible
-      accessibilityRole={b.role === 'alert' ? 'alert' : 'summary'}
+      // A button when it opens Backup; iOS reads its words as the label.
+      accessibilityRole={onPress ? 'button' : b.role === 'alert' ? 'alert' : 'summary'}
+      accessibilityLabel={onPress ? [b.title, b.detail].filter(Boolean).join('. ') : undefined}
+      accessibilityHint={onPress ? 'Opens Backup' : undefined}
       accessibilityLiveRegion={b.role === 'alert' ? 'assertive' : 'polite'}
+      onPress={onPress}
       style={[
         styles.banner,
         { backgroundColor: tone.bg },
@@ -72,7 +80,7 @@ export function SafetyBanner({
           <Text style={[styles.detail, { fontSize: t.sm, color: tone.detail }]}>{b.detail}</Text>
         ) : null}
       </View>
-    </View>
+    </Box>
   );
 }
 
@@ -80,14 +88,33 @@ export function SafetyBanner({
  * Under the banner: photos on this iPhone the box doesn't have yet (M3 Copy
  * table, "Timeline line"). Nothing at 0, or before the backup has counted.
  */
-export function BackupLine({ state }: { state: BackupState | null }) {
+export function BackupLine({
+  state,
+  onPress,
+}: {
+  state: BackupState | null;
+  /** Opens the Backup page. */
+  onPress?: () => void;
+}) {
   const n = state ? state.total - state.done : 0;
   if (n <= 0) return null;
   const words =
     n === 1
       ? "1 photo on this iPhone isn't backed up yet"
       : `${numberText(n)} photos on this iPhone aren't backed up yet`;
-  return <Text style={[styles.line, { fontSize: type('full').sm }]}>{words}</Text>;
+  const text = <Text style={[styles.line, { fontSize: type('full').sm }]}>{words}</Text>;
+  if (!onPress) return text;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={words}
+      accessibilityHint="Opens Backup"
+      onPress={onPress}
+      style={({ pressed }) => [styles.lineButton, pressed && styles.pressed]}
+    >
+      {text}
+    </Pressable>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -106,4 +133,6 @@ const styles = StyleSheet.create({
   title: { fontWeight: '600', lineHeight: 24 },
   detail: { lineHeight: 21 },
   line: { color: color.ink2, lineHeight: 21, paddingHorizontal: space[1] },
+  lineButton: { minHeight: target, justifyContent: 'center' },
+  pressed: { opacity: 0.6 },
 });

@@ -80,6 +80,15 @@ export class BackupIndex {
     return s ? fromStored(s) : null;
   }
 
+  /** Every phone asset backed up as this box item (dedupe can map several to one). */
+  async allByItem(itemId: string): Promise<Row[]> {
+    const rows = await this.db.getAllAsync<Stored>(
+      'SELECT * FROM assets WHERE item_id = ? ORDER BY asset_id',
+      itemId,
+    );
+    return rows.map(fromStored);
+  }
+
   /** Saves a row. A photo marked `never` stays `never`. */
   async put(r: Row): Promise<void> {
     await this.db.runAsync(

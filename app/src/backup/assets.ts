@@ -70,6 +70,21 @@ export async function* listAssets(): AsyncIterable<PhoneAsset> {
   }
 }
 
+/**
+ * One phone asset as it is now (when it last changed, as listAssets reports
+ * it), or null when it's no longer on the phone.
+ */
+export async function phoneAssetNow(id: string): Promise<{ modificationTime: number } | null> {
+  try {
+    const a = new Asset(id);
+    const created = await a.getCreationTime();
+    const modified = await a.getModificationTime();
+    return { modificationTime: modified ?? created ?? 0 };
+  } catch {
+    return null;
+  }
+}
+
 const MIME: Record<string, string> = {
   heic: 'image/heic',
   heif: 'image/heif',

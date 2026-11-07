@@ -1,5 +1,5 @@
 // Runs Maestro flows against the phone app with a real box (ADR 0011).
-//   node run.ts [--platform android|ios] [--seed N] [--apk path] --flows f1.yaml f2.yaml …
+//   node run.ts [--platform android|ios] [--seed N] [--recent N] [--apk path] --flows f1.yaml f2.yaml …
 // Starts a sim boxd on 127.0.0.1:8443, sets up an account through core, makes
 // a pairing link for the emulator's view of the host (Android 10.0.2.2, iOS
 // simulator 127.0.0.1), optionally seeds N photos, and runs Maestro with
@@ -7,8 +7,13 @@
 // BOX_DEAD_ADDR, CERT_SHA256, WRONG_CERT_SHA256). JOBS_URL is plain HTTP on
 // this machine (Maestro's scripts can't trust the box's certificate):
 // POST JOBS_URL/replicate runs the box's replicate job; GET JOBS_URL/items
-// answers {live, trashed}, the box's item counts (journeys 3 and 4). Prints step names only: never the
-// password, the link or the code.
+// answers {live, trashed}, the box's item counts (journeys 3 and 4). For
+// journey 5: --recent N dates the last N seeded photos today; POST
+// JOBS_URL/backup-out unplugs the box's backup drive (backup-in plugs it
+// back); POST JOBS_URL/seed-old
+// adds one more old photo to the phone; GET JOBS_URL/phone-photos answers
+// {count}, the photos on the phone (not counting Recently Deleted). Prints
+// step names only: never the password, the link or the code.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -28,14 +33,21 @@ const fromCaller = (p: string) => resolve(process.env.INIT_CWD ?? process.cwd(),
 const PASSWORD = 'correct horse battery staple';
 const FAST_KDF = { opsLimit: 2, memLimitBytes: 67108864 };
 
-type Args = { platform: 'android' | 'ios'; flows: string[]; seed: number; apk?: string };
+type Args = {
+  platform: 'android' | 'ios';
+  flows: string[];
+  seed: number;
+  recent: number;
+  apk?: string;
+};
 
 function parseArgs(argv: string[]): Args {
-  const a: Args = { platform: 'android', flows: [], seed: 0 };
+  const a: Args = { platform: 'android', flows: [], seed: 0, recent: 0 };
   for (let i = 0; i < argv.length; i++) {
     const k = argv[i];
     if (k === '--platform') a.platform = argv[++i] === 'ios' ? 'ios' : 'android';
     else if (k === '--seed') a.seed = Number(argv[++i]);
+    else if (k === '--recent') a.recent = Number(argv[++i]);
     else if (k === '--apk') a.apk = argv[++i] ?? '';
     else if (k === '--flows')
       while (argv[i + 1] && !argv[i + 1]!.startsWith('--')) a.flows.push(argv[++i]!);
@@ -62,6 +74,49 @@ function runAsync(cmd: string, args: string[]): Promise<number> {
 
 function must(code: number, what: string): void {
   if (code !== 0) throw new Error(`${what} failed (${code})`);
+}
+
+/** Puts every photo in dir on the phone or simulator. */
+function seed(platform: Args['platform'], dir: string): void {
+  if (platform === 'android') seedAndroid(dir);
+  else
+    must(
+      run('xcrun', ['simctl', 'addmedia', 'booted', ...readdirSync(dir).map((f) => join(dir, f))]),
+      'addmedia',
+    );
+}
+
+/**
+ * Photos in the phone's library, not counting Recently Deleted. Android:
+ * MediaStore leaves out trashed rows by default. iOS simulator: the Photos
+ * database (Task 16 runs this; untested on Linux).
+ */
+function phonePhotos(platform: Args['platform']): number {
+  const out =
+    platform === 'android'
+      ? spawnSync(
+          'adb',
+          [
+            'shell',
+            'content',
+            'query',
+            '--uri',
+            'content://media/external/images/media',
+            '--projection',
+            '_id',
+          ],
+          { encoding: 'utf8' },
+        ).stdout
+      : spawnSync(
+          'sh',
+          [
+            '-c',
+            'sqlite3 "$(xcrun simctl getenv booted SIMULATOR_SHARED_RESOURCES_DIRECTORY)/../data/Media/PhotoData/Photos.sqlite" "SELECT COUNT(*) FROM ZASSET WHERE ZTRASHEDSTATE = 0"',
+          ],
+          { encoding: 'utf8' },
+        ).stdout;
+  if (platform === 'android') return (out.match(/^Row: /gm) ?? []).length;
+  return Number(out.trim());
 }
 
 /** Copies the photos into the emulator's Camera folder and asks Android to index them. */
@@ -111,18 +166,8 @@ try {
   if (args.apk) must(run('adb', ['install', '-r', fromCaller(args.apk)]), 'adb install');
   if (args.seed > 0) {
     console.log(`making ${args.seed} photos`);
-    await generate(args.seed);
-    if (args.platform === 'android') seedAndroid(OUT);
-    else
-      must(
-        run('xcrun', [
-          'simctl',
-          'addmedia',
-          'booted',
-          ...readdirSync(OUT).map((f) => join(OUT, f)),
-        ]),
-        'addmedia',
-      );
+    await generate(args.seed, { recent: args.recent });
+    seed(args.platform, OUT);
   }
 
   // The box's jobs for flows, on this machine only.
@@ -138,6 +183,31 @@ try {
           }
           res.writeHead(200, { 'content-type': 'application/json' });
           res.end(JSON.stringify({ live, trashed }));
+        },
+        () => res.writeHead(500).end(),
+      );
+      return;
+    }
+    if (req.method === 'GET' && req.url === '/phone-photos') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ count: phonePhotos(args.platform) }));
+      return;
+    }
+    const drive = /^\/backup-(out|in)$/.exec(req.url ?? '')?.[1];
+    if (req.method === 'POST' && drive) {
+      box.setBackupPresent(drive === 'in').then(
+        () => res.writeHead(200).end('ok'),
+        () => res.writeHead(500).end(),
+      );
+      return;
+    }
+    if (req.method === 'POST' && req.url === '/seed-old') {
+      // Numbered after the seeded ones, dated in 2024 like them.
+      const more = `${OUT}-more`;
+      generate(1, { out: more, from: args.seed }).then(
+        () => {
+          seed(args.platform, more);
+          res.writeHead(200).end('ok');
         },
         () => res.writeHead(500).end(),
       );

@@ -1,6 +1,8 @@
 // Renders N JPEGs (1200×900, default 500) into fixtures/out/, each with its
 // own EXIF DateTimeOriginal a day apart, for journey 2's backup of a whole
 // library. Output is generated on demand (gitignored), not committed.
+// Options (journey 5): `recent` makes the last N dated now instead, `out`
+// writes elsewhere, `from` starts the numbering (and dates) later.
 //   node fixtures/gen.ts [count]
 import { mkdir, rm, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
@@ -51,14 +53,17 @@ export function withExif(jpeg: Uint8Array, seg: Uint8Array): Uint8Array {
   return out;
 }
 
-export async function generate(count = 500): Promise<string[]> {
-  await rm(OUT, { recursive: true, force: true });
-  await mkdir(OUT, { recursive: true });
+export async function generate(
+  count = 500,
+  { recent = 0, out = OUT, from = 0 }: { recent?: number; out?: string; from?: number } = {},
+): Promise<string[]> {
+  await rm(out, { recursive: true, force: true });
+  await mkdir(out, { recursive: true });
   const browser = await chromium.launch();
   const page = await browser.newPage();
   const names: string[] = [];
   const start = Date.UTC(2024, 0, 1, 9, 30, 0);
-  for (let i = 0; i < count; i++) {
+  for (let i = from; i < from + count; i++) {
     const dataUrl = await page.evaluate((n) => {
       const c = document.createElement('canvas');
       c.width = 1200;
@@ -79,7 +84,8 @@ export async function generate(count = 500): Promise<string[]> {
     }, i);
     const jpeg = Buffer.from(dataUrl.split(',')[1]!, 'base64');
     const name = `IMG_${String(i + 1).padStart(4, '0')}.jpg`;
-    await writeFile(join(OUT, name), withExif(jpeg, exifDate(new Date(start + i * 86_400_000))));
+    const taken = i - from >= count - recent ? new Date() : new Date(start + i * 86_400_000);
+    await writeFile(join(out, name), withExif(jpeg, exifDate(taken)));
     names.push(name);
   }
   await browser.close();

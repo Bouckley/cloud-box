@@ -41,6 +41,26 @@ export function useLibrary():
 }
 
 /** Whether the box's backup copy is working (for the viewer's Safe line). */
+/**
+ * Whether the box's backup drive is there right now, asked fresh (the
+ * banner can be 30 s old). Removal needs this as well as `replicated`: an
+ * item stays replicated while its drive is unplugged. False when the box
+ * can't be asked.
+ */
+export async function backupPresentNow(u: {
+  status: () => Promise<import('@cloudbox/core').Status>;
+}): Promise<boolean> {
+  try {
+    const s = await u.status();
+    return (
+      s.drives.some((d) => d.role === 'backup') &&
+      !s.warnings.some((w) => w.code === 'backup_missing')
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function backupOk(banner: import('@cloudbox/core').BannerInput): boolean {
   return (
     banner.kind === 'status' && !banner.status.warnings.some((w) => w.code === 'backup_missing')

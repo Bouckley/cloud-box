@@ -1,7 +1,7 @@
 import { photoItems } from '@cloudbox/core';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { deletePhoneAssets } from '@/backup/assets';
+import { deletePhoneAssets, phoneAssetNow } from '@/backup/assets';
 import { BackupIndex } from '@/backup/index';
 import {
   moveToTrash,
@@ -11,7 +11,7 @@ import {
   type RemoveDeps,
 } from '@/backup/removeFromPhone';
 import { setSharedLibrary, sharedLibrary } from '@/backup/sharedLibrary';
-import { backupOk, useLibrary } from '@/library';
+import { backupOk, backupPresentNow, useLibrary } from '@/library';
 import { Viewer } from '@/screens/photos/Viewer';
 import { useSession } from '@/session';
 import { DeleteSheet } from '@/ui/DeleteSheet';
@@ -21,7 +21,7 @@ type Sheet = { id: string; reason: NotRemovable | 'ask_shared' | null };
 export default function Photo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { banner } = useSession();
+  const { banner, unlocked } = useSession();
   const lib = useLibrary();
   const items = useMemo(() => (lib?.snapshot ? photoItems(lib.snapshot) : []), [lib?.snapshot]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
@@ -33,6 +33,8 @@ export default function Photo() {
     index: await BackupIndex.open(),
     deleteAssets: deletePhoneAssets,
     sharedLibrary: await sharedLibrary(),
+    backupPresent: async () => (unlocked ? backupPresentNow(unlocked) : false),
+    phoneAsset: phoneAssetNow,
   });
 
   const openSheet = async (itemId: string) => {
@@ -58,9 +60,7 @@ export default function Photo() {
         <DeleteSheet
           count={1}
           reason={sheet.reason}
-          onRemove={async () => {
-            await removeFromPhone([sheet.id], await deps());
-          }}
+          onRemove={async () => (await removeFromPhone([sheet.id], await deps())).reason}
           onTrash={async () => {
             await moveToTrash([sheet.id], await deps());
             router.back();

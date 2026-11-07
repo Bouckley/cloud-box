@@ -67,6 +67,7 @@ export function PhotosView({
   onOpen,
   onRefresh,
   onTrash,
+  onBackup,
   refreshing,
 }: {
   /** Null until the first sync. */
@@ -79,6 +80,8 @@ export function PhotosView({
   onRefresh: () => void;
   /** Until the Box tab (Task 14) holds it, Trash opens from here. */
   onTrash: () => void;
+  /** The banner and the not-backed-up line open Backup. */
+  onBackup: () => void;
   refreshing: boolean;
 }) {
   const { width } = useWindowDimensions();
@@ -103,8 +106,8 @@ export function PhotosView({
           <TrashIcon size={22} stroke={color.ink2} />
         </Pressable>
       </View>
-      <SafetyBanner input={banner} now={now} photoCount={items.length} />
-      <BackupLine state={backup} />
+      <SafetyBanner input={banner} now={now} photoCount={items.length} onPress={onBackup} />
+      <BackupLine state={backup} onPress={onBackup} />
       {items.length > 0 ? <Segmented value={grouping} onChange={setGrouping} /> : null}
     </View>
   );

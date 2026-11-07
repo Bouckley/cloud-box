@@ -4,6 +4,7 @@ import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text, View } from 'rea
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NotRemovable } from '@/backup/removeFromPhone';
 import { color, radius, space, target, type } from '@/theme/tokens';
+import { Choice } from './Sheet';
 
 // M3 Copy table, "Delete sheet (phone)"; the Shared Library question is
 // the owner's ruling (Task 11), its words proposed at the design review.
@@ -34,53 +35,12 @@ export type DeleteSheetProps = {
   count: number;
   /** Why removing from the iPhone isn't offered; `ask_shared` asks first; null: offered. */
   reason: NotRemovable | 'ask_shared' | null;
-  onRemove: () => Promise<void>;
+  /** Resolves with a reason when the box's recheck refused: the sheet stays and says why. */
+  onRemove: () => Promise<NotRemovable | null | void>;
   onTrash: () => Promise<void>;
   onAnswerShared: (uses: boolean) => Promise<void>;
   onClose: () => void;
 };
-
-function Choice({
-  title,
-  detail,
-  note,
-  danger,
-  disabled,
-  onPress,
-}: {
-  title: string;
-  detail: string;
-  note?: string | null;
-  danger?: boolean;
-  disabled?: boolean;
-  onPress: () => void;
-}) {
-  const t = type('full');
-  return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={`${title}. ${note ?? detail}`}
-      accessibilityState={{ disabled: !!disabled }}
-      disabled={disabled}
-      onPress={onPress}
-      style={({ pressed }) => [styles.choice, pressed && styles.pressed]}
-    >
-      <Text
-        style={[
-          styles.choiceTitle,
-          { fontSize: t.body },
-          danger && styles.danger,
-          disabled && styles.off,
-        ]}
-      >
-        {title}
-      </Text>
-      <Text style={[styles.choiceDetail, { fontSize: t.sm }, disabled && styles.off]}>
-        {note ?? detail}
-      </Text>
-    </Pressable>
-  );
-}
 
 /**
  * Deleting from the phone: take the photo off the iPhone (it stays on the
@@ -99,17 +59,23 @@ export function DeleteSheet({
   const [step, setStep] = useState<'choose' | 'shared'>('choose');
   const [busy, setBusy] = useState<'remove' | 'trash' | null>(null);
   const [failed, setFailed] = useState(false);
+  const [refused, setRefused] = useState<NotRemovable | null>(null);
   const cancel = useRef<React.ComponentRef<typeof Pressable>>(null);
 
   useEffect(() => {
     if (cancel.current) AccessibilityInfo.sendAccessibilityEvent(cancel.current, 'focus');
   }, [step]);
 
-  const act = async (what: 'remove' | 'trash', f: () => Promise<void>) => {
+  const act = async (what: 'remove' | 'trash', f: () => Promise<NotRemovable | null | void>) => {
     setBusy(what);
     setFailed(false);
     try {
-      await f();
+      const why = await f();
+      if (why) {
+        setStep('choose');
+        setRefused(why);
+        return;
+      }
       onClose();
     } catch {
       setFailed(true);
@@ -129,7 +95,8 @@ export function DeleteSheet({
     else await act('remove', onRemove);
   };
 
-  const unavailable = reason && reason !== 'ask_shared' ? COPY.why[reason] : null;
+  const why = refused ?? (reason && reason !== 'ask_shared' ? reason : null);
+  const unavailable = why ? COPY.why[why] : null;
 
   return (
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
@@ -227,16 +194,6 @@ const styles = StyleSheet.create({
     backgroundColor: color.lineStrong,
     marginLeft: space[4],
   },
-  choice: {
-    minHeight: target + 16,
-    paddingVertical: space[3],
-    paddingHorizontal: space[4],
-    gap: 2,
-  },
-  choiceTitle: { color: color.ink, fontWeight: '600', lineHeight: 24 },
-  choiceDetail: { color: color.ink2, lineHeight: 21 },
-  danger: { color: color.danger },
-  off: { color: color.ink2, opacity: 0.6 },
   row: { minHeight: target + 4, justifyContent: 'center', paddingHorizontal: space[4] },
   rowText: { color: color.ink, fontWeight: '600', textAlign: 'center' },
   failed: { color: color.danger, textAlign: 'center', lineHeight: 21 },

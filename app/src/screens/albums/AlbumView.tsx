@@ -12,7 +12,8 @@ import {
 import { useMemo, useState, type ReactElement } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, space, target, type } from '@/theme/tokens';
+import { color, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import type { Thumbs } from '../../thumbs';
 import { AlbumsIcon, ChevronLeftIcon, HeartIcon, VideoIcon } from '../../ui/icons';
 import { PhotoGrid } from '../../ui/PhotoGrid';
@@ -42,7 +43,7 @@ const EMPTY: Record<Scope['kind'], Empty> = {
 };
 
 function BackLink({ onPress }: { onPress: () => void }) {
-  const t = type('full');
+  const t = useType();
   return (
     <Pressable
       accessibilityRole="button"
@@ -57,7 +58,7 @@ function BackLink({ onPress }: { onPress: () => void }) {
 }
 
 function EmptyState({ empty, page }: { empty: Empty; page?: boolean }) {
-  const t = type('full');
+  const t = useType();
   return (
     <View style={[styles.empty, page && styles.emptyPage]}>
       {empty.icon}
@@ -107,7 +108,7 @@ export function AlbumView({
   said: string;
 }) {
   const { width } = useWindowDimensions();
-  const t = type('full');
+  const t = useType();
   const [grouping, setGrouping] = useState<Grouping>('days');
   const items = useMemo(() => (snapshot ? scopeItems(snapshot, scope) : []), [snapshot, scope]);
   const groups = useMemo(() => groupItems(items, grouping, { now }), [items, grouping, now]);

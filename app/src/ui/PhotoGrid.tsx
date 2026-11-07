@@ -9,7 +9,8 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { memo, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import type { Thumbs } from '../thumbs';
 import { CheckIcon, PlayIcon } from './icons';
 
@@ -84,7 +85,14 @@ const Tile = memo(function Tile({
         pressed && styles.pressed,
       ]}
     >
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" /> : null}
+      {uri ? (
+        <Image
+          accessibilityIgnoresInvertColors
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
+      ) : null}
       {video ? (
         <View style={styles.video}>
           <PlayIcon size={12} />
@@ -133,7 +141,7 @@ export function PhotoGrid({
   const cols = columnsFor(grouping, inner);
   const size = Math.floor((inner - GAP * (cols - 1)) / cols);
   const rows = useMemo(() => rowsFor(groups, cols), [groups, cols]);
-  const t = type('full');
+  const t = useType();
 
   return (
     <FlashList

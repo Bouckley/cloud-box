@@ -1,6 +1,7 @@
 import type { Grouping } from '@cloudbox/core';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 
 const GROUPINGS: { value: Grouping; label: string }[] = [
   { value: 'days', label: 'Days' },
@@ -16,7 +17,7 @@ export function Segmented({
   value: Grouping;
   onChange: (g: Grouping) => void;
 }) {
-  const t = type('full');
+  const t = useType();
   return (
     <View style={styles.segmented} accessibilityRole="tablist">
       {GROUPINGS.map((g) => {

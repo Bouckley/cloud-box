@@ -10,7 +10,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { space, target, type } from '@/theme/tokens';
+import { space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import type { Thumbs } from '../../thumbs';
 import {
   AlbumsIcon,
@@ -64,7 +65,14 @@ function Page({
       accessibilityRole="image"
       accessibilityLabel={tileLabel(item)}
     >
-      {uri ? <Image source={{ uri }} style={styles.image} resizeMode="contain" /> : null}
+      {uri ? (
+        <Image
+          accessibilityIgnoresInvertColors
+          source={{ uri }}
+          style={styles.image}
+          resizeMode="contain"
+        />
+      ) : null}
       {isVideo(item) ? (
         <View style={styles.play}>
           <PlayIcon size={28} />
@@ -121,7 +129,7 @@ export function Viewer({
   const [index, setIndex] = useState(start);
   const item = items[Math.min(index, items.length - 1)];
   const [favourites, setFavourites] = useState<Record<string, boolean>>({});
-  const t = type('full');
+  const t = useType();
 
   const onViewable = useMemo(
     () =>

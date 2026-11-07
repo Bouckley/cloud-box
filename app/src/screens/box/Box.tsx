@@ -16,7 +16,8 @@ import {
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { FormSheet } from '../../ui/FormSheet';
@@ -116,7 +117,7 @@ function Section({
   children: ReactNode;
   testID?: string;
 }) {
-  const t = type('full');
+  const t = useType();
   return (
     <View style={styles.section} testID={testID}>
       <Text accessibilityRole="header" style={[styles.heading, { fontSize: t.lg }]}>
@@ -128,7 +129,7 @@ function Section({
 }
 
 function Waiting({ children }: { children: string }) {
-  const t = type('full');
+  const t = useType();
   return (
     <Text accessibilityLiveRegion="polite" style={[styles.secondary, { fontSize: t.body }]}>
       {children}
@@ -143,7 +144,7 @@ function Storage({
   drive: { sizeBytes: number; freeBytes: number } | null;
   snapshot: LibrarySnapshot | null;
 }) {
-  const t = type('full');
+  const t = useType();
   const parts = useMemo(
     () => (snapshot ? storageParts(snapshot) : { photos: 0, videos: 0, files: 0 }),
     [snapshot],
@@ -186,7 +187,7 @@ function Storage({
 }
 
 function Copies({ rows }: { rows: CopyRow[] | null }) {
-  const t = type('full');
+  const t = useType();
   if (!rows) return <Waiting>{COPY.checking}</Waiting>;
   return rows.map((r, i) => (
     <View key={r.label} style={[styles.row, i > 0 && styles.ruled]} accessible>
@@ -213,7 +214,7 @@ function Devices({
   onRename,
   onRevoke,
 }: Pick<BoxViewProps, 'devices' | 'now' | 'onRename' | 'onRevoke'>) {
-  const t = type('full');
+  const t = useType();
   const [renaming, setRenaming] = useState<DeviceView | null>(null);
   const [revoking, setRevoking] = useState<DeviceView | null>(null);
   if (!devices) return <Waiting>{COPY.loadingDevices}</Waiting>;
@@ -285,7 +286,7 @@ function SmallButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const t = type('full');
+  const t = useType();
   return (
     <Pressable
       accessibilityRole="button"
@@ -404,7 +405,7 @@ function PasswordSheet({
 }
 
 function AddDevice({ pairing, onAddDevice }: Pick<BoxViewProps, 'pairing' | 'onAddDevice'>) {
-  const t = type('full');
+  const t = useType();
   const [busy, setBusy] = useState(false);
   const make = async () => {
     setBusy(true);
@@ -456,7 +457,7 @@ function SettingRow({
   disabled?: boolean;
   onChange: (on: boolean) => void;
 }) {
-  const t = type('full');
+  const t = useType();
   return (
     <View style={styles.setting}>
       <View style={styles.deviceWords}>
@@ -481,7 +482,7 @@ function SettingRow({
  * screen. Revoking this iPhone forgets its keys (the route does that).
  */
 export function BoxView(p: BoxViewProps) {
-  const t = type('full');
+  const t = useType();
   const [changing, setChanging] = useState(false);
   const status = p.banner.kind === 'status' ? p.banner.status : null;
   const main = status?.drives.find((d) => d.role === 'main') ?? null;

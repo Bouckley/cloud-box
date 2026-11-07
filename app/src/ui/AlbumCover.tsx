@@ -29,7 +29,12 @@ export function AlbumCover({
       importantForAccessibility="no-hide-descendants"
     >
       {uri ? (
-        <Image source={{ uri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+        <Image
+          accessibilityIgnoresInvertColors
+          source={{ uri }}
+          style={StyleSheet.absoluteFill}
+          resizeMode="cover"
+        />
       ) : cover ? null : (
         <AlbumsIcon size={icon} stroke={color.ink2} />
       )}

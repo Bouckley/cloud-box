@@ -1,0 +1,118 @@
+# Journey 10 on the phone (Task 15): a helper turns on simple mode, then
+# every simple-mode screen is visited at the largest text size, each control
+# found by its label, and a screenshot taken per screen. run.ts --seed 3.
+# The runner sets the text size before launch: on the iOS simulator (Task 16)
+# `xcrun simctl ui booted content_size accessibility-extra-extra-extra-large`;
+# on Android, `adb shell settings put system font_scale 2.0`.
+# Maestro only scrolls vertically here, so a screen that needed a sideways
+# scroll would fail to find its controls.
+appId: com.bouckley.cloudbox
+---
+- runFlow:
+    file: _backed-up.yaml
+    env:
+      N: '3'
+
+# Helper settings: the banner opens Backup; the gate refuses a wrong password.
+- tapOn:
+    id: 'safety-banner'
+- assertVisible: 'Backup'
+- scrollUntilVisible:
+    element:
+      label: 'Helper settings'
+    direction: DOWN
+- tapOn:
+    label: 'Helper settings'
+- assertVisible: 'Type the box password to continue.'
+- tapOn:
+    label: 'Box password'
+- inputText: 'not the password'
+- tapOn:
+    label: 'Continue'
+- extendedWaitUntil:
+    visible: "That password isn't right."
+    timeout: 30000
+- takeScreenshot: journey-10-helper-gate
+- tapOn:
+    label: 'Box password'
+- eraseText: 40
+- inputText: '${PASSWORD}'
+- tapOn:
+    label: 'Continue'
+- extendedWaitUntil:
+    visible:
+      label: 'Simple mode'
+    timeout: 30000
+- tapOn:
+    label: 'Simple mode'
+- takeScreenshot: journey-10-helper-settings
+- tapOn:
+    label: 'Back'
+- assertVisible:
+    label: 'Free up space'
+- assertVisible:
+    label: 'Back up automatically'
+- assertVisible:
+    label: 'Back up now'
+- takeScreenshot: journey-10-backup
+
+# Free up space.
+- tapOn:
+    label: 'Free up space'
+- extendedWaitUntil:
+    visible: '.*stay on this iPhone.*|Nothing to remove yet.*'
+    timeout: 60000
+- takeScreenshot: journey-10-free-up-space
+- tapOn:
+    label: 'Back'
+- tapOn:
+    label: 'Back'
+
+# Photos: only two tabs in simple mode.
+- assertVisible:
+    label: 'Photos'
+- assertVisible:
+    label: 'Albums'
+- assertNotVisible:
+    label: 'Box'
+- assertVisible:
+    label: 'Select'
+- takeScreenshot: journey-10-photos
+
+# The viewer and the delete sheet (cancelled: nothing is deleted).
+- tapOn:
+    label: 'Photo, .*'
+    index: 0
+- assertVisible:
+    label: 'Favourite'
+- assertVisible:
+    label: 'Delete'
+- assertVisible:
+    label: 'Close'
+- takeScreenshot: journey-10-viewer
+- tapOn:
+    label: 'Delete'
+- assertVisible: 'Delete this photo?'
+- assertVisible: 'Move to Trash.*'
+- takeScreenshot: journey-10-delete-sheet
+- tapOn:
+    label: 'Cancel'
+- tapOn:
+    label: 'Close'
+
+# Albums, then Favourites (an album page that always exists).
+- tapOn:
+    label: 'Albums'
+- assertVisible: 'Albums'
+- scrollUntilVisible:
+    element:
+      label: 'Favourites'
+    direction: DOWN
+- assertVisible:
+    label: 'Videos'
+- takeScreenshot: journey-10-albums
+- tapOn:
+    label: 'Favourites'
+- assertVisible:
+    label: 'Albums'
+- takeScreenshot: journey-10-album

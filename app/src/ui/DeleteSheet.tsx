@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react';
 import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { NotRemovable } from '@/backup/removeFromPhone';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { Choice } from './Sheet';
 
 // M3 Copy table, "Delete sheet (phone)"; the Shared Library question is
@@ -67,7 +68,7 @@ export function DeleteSheet({
   onAnswerShared,
   onClose,
 }: DeleteSheetProps) {
-  const t = type('full');
+  const t = useType();
   const [step, setStep] = useState<'choose' | 'shared'>('choose');
   const [busy, setBusy] = useState<'remove' | 'trash' | null>(null);
   const [failed, setFailed] = useState(false);
@@ -114,6 +115,7 @@ export function DeleteSheet({
     <Modal visible transparent animationType="slide" onRequestClose={onClose}>
       <Pressable
         style={styles.scrim}
+        accessibilityRole="none"
         onPress={onClose}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"

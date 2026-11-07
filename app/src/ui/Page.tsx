@@ -1,7 +1,8 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, space, target, type, type Mode } from '@/theme/tokens';
+import { color, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { ChevronLeftIcon } from './icons';
 
 /**
@@ -12,16 +13,14 @@ export function Page({
   title,
   onClose,
   busy,
-  mode = 'full',
   children,
 }: {
   title: string;
   onClose: () => void;
   busy?: boolean;
-  mode?: Mode;
   children?: ReactNode;
 }) {
-  const t = type(mode);
+  const t = useType();
   return (
     <SafeAreaView style={styles.root} edges={['top']}>
       <View style={styles.bar}>

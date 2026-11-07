@@ -2,7 +2,8 @@ import type { ItemView, TrashView } from '@cloudbox/core';
 import { useEffect, useState } from 'react';
 import { Alert, FlatList, Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import type { Thumbs } from '../thumbs';
 import { ChevronLeftIcon, RestoreIcon, TrashIcon } from '../ui/icons';
 
@@ -28,7 +29,9 @@ function Thumb({ item, thumbs }: { item: ItemView; thumbs: Thumbs }) {
   }, [item, thumbs, uri]);
   return (
     <View style={styles.thumb}>
-      {uri ? <Image source={{ uri }} style={StyleSheet.absoluteFill} /> : null}
+      {uri ? (
+        <Image accessibilityIgnoresInvertColors source={{ uri }} style={StyleSheet.absoluteFill} />
+      ) : null}
     </View>
   );
 }
@@ -56,7 +59,7 @@ export function TrashList({
   loadFailed?: boolean;
   onRetry?: () => void;
 }) {
-  const t = type('full');
+  const t = useType();
   const [said, setSaid] = useState('');
   const [failed, setFailed] = useState('');
   const [busy, setBusy] = useState<string | null>(null);

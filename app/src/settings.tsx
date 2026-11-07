@@ -1,13 +1,6 @@
 import type { KeyValueStore } from '@cloudbox/core';
-import {
-  createContext,
-  useCallback,
-  useContext,
-  useEffect,
-  useMemo,
-  useState,
-  type ReactNode,
-} from 'react';
+import { useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { ModeContext, type ModeValue } from '@/theme/mode';
 import type { Mode } from '@/theme/tokens';
 import { secureStore } from './platform';
 
@@ -31,10 +24,6 @@ export type Tab = 'photos' | 'albums' | 'box';
 export function tabsFor(mode: Mode): Tab[] {
   return mode === 'simple' ? ['photos', 'albums'] : ['photos', 'albums', 'box'];
 }
-
-type ModeValue = { mode: Mode; setMode: (m: Mode) => Promise<void> };
-
-const ModeContext = createContext<ModeValue>({ mode: 'full', setMode: async () => {} });
 
 /** Reads the mode once, and lets helper settings or Box change it for every screen. */
 export function ModeProvider({ store, children }: { store?: KeyValueStore; children: ReactNode }) {

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { WarningIcon } from './icons';
 
 /**
@@ -14,7 +15,7 @@ export function Field({
   ...input
 }: { label: string; error?: string | null } & Omit<TextInputProps, 'accessibilityLabel'>) {
   const [focused, setFocused] = useState(false);
-  const t = type('full');
+  const t = useType();
   return (
     <View style={styles.field}>
       <Text style={[styles.label, { fontSize: t.sm }]} importantForAccessibility="no">
@@ -42,7 +43,7 @@ export function Field({
 
 /** The web's form error: warning icon and words, never colour alone. */
 export function FieldError({ children }: { children: ReactNode }) {
-  const t = type('full');
+  const t = useType();
   return (
     <View style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="polite">
       <WarningIcon size={20} stroke={color.danger} />

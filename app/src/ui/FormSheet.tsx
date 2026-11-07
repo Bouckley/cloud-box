@@ -2,7 +2,8 @@ import type React from 'react';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { Button } from './Button';
 import { FieldError } from './Field';
 
@@ -33,7 +34,7 @@ export function FormSheet({
   onClose: () => void;
   children?: ReactNode;
 }) {
-  const t = type('full');
+  const t = useType();
   const [busy, setBusy] = useState(false);
   const [broke, setBroke] = useState(false);
   const cancel = useRef<React.ComponentRef<typeof Pressable>>(null);
@@ -58,6 +59,7 @@ export function FormSheet({
     <Modal visible transparent animationType="slide" onRequestClose={busy ? () => {} : onClose}>
       <Pressable
         style={styles.scrim}
+        accessibilityRole="none"
         onPress={busy ? undefined : onClose}
         accessibilityElementsHidden
         importantForAccessibility="no-hide-descendants"

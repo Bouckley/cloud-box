@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { StyleSheet, Switch, Text, View } from 'react-native';
-import { color, radius, space, target, type, type Mode } from '@/theme/tokens';
+import { color, radius, space, target, type Mode } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { Button } from '../ui/Button';
 import { Field, FieldError } from '../ui/Field';
 import { Page } from '../ui/Page';
@@ -35,7 +36,7 @@ export function HelperView({
   onMode: (m: Mode) => Promise<void>;
   onClose: () => void;
 }) {
-  const t = type(mode);
+  const t = useType();
   const [password, setPassword] = useState('');
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -57,7 +58,7 @@ export function HelperView({
   };
 
   return (
-    <Page title={COPY.title} mode={mode} onClose={onClose} busy={busy}>
+    <Page title={COPY.title} onClose={onClose} busy={busy}>
       {!open ? (
         <>
           <Text style={[styles.lede, { fontSize: t.body }]}>{COPY.gate}</Text>

@@ -2,7 +2,8 @@ import { bannerText, numberText, type BannerInput, type BannerText } from '@clou
 import type { ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import type { BackupState } from '@/backup/runner';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import {
   NoSignalIcon,
   ShieldCheckIcon,
@@ -51,7 +52,7 @@ export function SafetyBanner({
 }) {
   const b = bannerText(input, { now, photoCount, device: 'iPhone' });
   const tone = TONE[b.tone];
-  const t = type('full');
+  const t = useType();
   const Icon = ICONS[b.icon];
   const attention = b.tone === 'attention';
   const Box = onPress ? Pressable : View;
@@ -96,13 +97,14 @@ export function BackupLine({
   /** Opens the Backup page. */
   onPress?: () => void;
 }) {
+  const t = useType();
   const n = state ? state.total - state.done : 0;
   if (n <= 0) return null;
   const words =
     n === 1
       ? "1 photo on this iPhone isn't backed up yet"
       : `${numberText(n)} photos on this iPhone aren't backed up yet`;
-  const text = <Text style={[styles.line, { fontSize: type('full').sm }]}>{words}</Text>;
+  const text = <Text style={[styles.line, { fontSize: t.sm }]}>{words}</Text>;
   if (!onPress) return text;
   return (
     <Pressable
@@ -122,6 +124,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: space[3],
+    minHeight: target,
     paddingVertical: space[3],
     paddingHorizontal: space[4],
     borderRadius: radius.md,

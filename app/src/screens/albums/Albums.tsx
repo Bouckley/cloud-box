@@ -12,7 +12,8 @@ import type { ReactElement } from 'react';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import type { Thumbs } from '../../thumbs';
 import { AlbumCover } from '../../ui/AlbumCover';
 import { AlbumsIcon, ChevronRightIcon, HeartIcon, TrashIcon, VideoIcon } from '../../ui/icons';
@@ -43,7 +44,7 @@ function AlbumCard({
   thumbs: Thumbs;
   onPress: () => void;
 }) {
-  const t = type('full');
+  const t = useType();
   const name = albumName(entry.album);
   const count = photoCountText(entry.count);
   return (
@@ -76,7 +77,7 @@ function MoreRow({
   accessibilityLabel?: string;
   onPress: () => void;
 }) {
-  const t = type('full');
+  const t = useType();
   return (
     <Pressable
       accessibilityRole="button"
@@ -115,7 +116,7 @@ export function AlbumsView({
   onBackup: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const t = type('full');
+  const t = useType();
   const albums = useMemo(() => (snapshot ? albumList(snapshot) : []), [snapshot]);
   const photoCount = useMemo(() => (snapshot ? photoItems(snapshot).length : 0), [snapshot]);
   let trashed = 0;
@@ -202,7 +203,7 @@ const styles = StyleSheet.create({
   section: { gap: space[3] },
   heading: { color: color.ink, fontWeight: '700' },
   shelf: { flexDirection: 'row', flexWrap: 'wrap', columnGap: GAP, rowGap: space[4] },
-  card: { gap: space[1] },
+  card: { gap: space[1], minHeight: target },
   cover: { borderRadius: radius.md, marginBottom: space[1] },
   cardName: { color: color.ink, fontWeight: '600', lineHeight: 22 },
   cardCount: { color: color.ink2, lineHeight: 20, fontVariant: ['tabular-nums'] },

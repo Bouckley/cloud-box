@@ -1,7 +1,8 @@
 import { numberText } from '@cloudbox/core';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { BackupState } from '@/backup/runner';
-import { color, radius, space, target, type } from '@/theme/tokens';
+import { color, radius, space, target } from '@/theme/tokens';
+import { useType } from '@/theme/mode';
 import { ChevronLeftIcon, NoSignalIcon, ShieldCheckIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { Page } from '../ui/Page';
@@ -47,7 +48,7 @@ export function BackupView({
   onHelper: () => void;
   onClose: () => void;
 }) {
-  const t = type('full');
+  const t = useType();
   const allDone = !!state && state.done >= state.total;
   const share = state && state.total > 0 ? Math.min(1, state.done / state.total) : 0;
 

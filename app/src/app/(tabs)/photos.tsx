@@ -1,5 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
+import { useAlbumPicker } from '@/albums/useAlbumPicker';
 import { useBackup } from '@/backup/useBackup';
 import { useSessionSave } from '@/export/useSave';
 import { useLibrary } from '@/library';
@@ -13,6 +14,8 @@ export default function Photos() {
   const backup = useBackup();
   const [refreshing, setRefreshing] = useState(false);
   const save = useSessionSave(lib?.library);
+  const picker = useAlbumPicker(lib?.library, lib?.thumbs ?? NO_THUMBS);
+  const [last, setLast] = useState<'album' | 'save'>('album');
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -36,14 +39,23 @@ export default function Photos() {
         now={new Date()}
         onOpen={(id) => router.push({ pathname: '/photo/[id]', params: { id } })}
         onRefresh={() => void onRefresh()}
-        onTrash={() => router.push('/trash')}
         onBackup={() => router.push('/backup')}
-        onSave={save.start}
+        onAddToAlbum={(items) => {
+          setLast('album');
+          picker.start(items);
+        }}
+        onSave={(items) => {
+          setLast('save');
+          save.start(items);
+        }}
         canSave={boxDrive !== null}
-        said={save.said}
+        said={last === 'album' ? picker.said : save.said}
         refreshing={refreshing}
       />
       {save.sheet}
+      {picker.sheet}
     </>
   );
 }
+
+const NO_THUMBS = { get: async () => null, peek: () => undefined, size: () => 0 };

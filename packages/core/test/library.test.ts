@@ -1,7 +1,7 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ready } from '@cloudbox/crypto';
 import { startBoxd, type RunningBox } from '@cloudbox/testbox';
-import { Box, BoxError, noMedia, type Unlocked } from '../src/index.ts';
+import { Box, BoxError, noMedia, scopeItems, type Unlocked } from '../src/index.ts';
 import { nodePlatform } from '../src/testing.ts';
 import { createItem, hookedOwner, meta, PASSWORD, setUpOwner, type Hook } from './helpers.ts';
 
@@ -197,6 +197,19 @@ describe('library', () => {
     const item = again.library.snapshot().items.get(id)!;
     expect(item.meta?.favourite).toBe(true);
     expect(item.meta?.name).toBe('cat.jpg');
+  });
+
+  it('a photo favourited shows in Favourites, and leaves it when unset', async () => {
+    const { me } = await setUpOwner(box);
+    const id = await createItem(me, me.library.roots().photos, meta('cat.jpg'));
+    await me.library.sync();
+    const favourites = () =>
+      scopeItems(me.library.snapshot(), { kind: 'favourites' }).map((i) => i.id);
+    expect(favourites()).toEqual([]);
+    await me.library.setFavourite(id, true);
+    expect(favourites()).toEqual([id]);
+    await me.library.setFavourite(id, false);
+    expect(favourites()).toEqual([]);
   });
 
   it('unreadable metadata shows as null, not a crash', async () => {

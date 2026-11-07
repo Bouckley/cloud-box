@@ -16,9 +16,9 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     now: NOW,
     onOpen: jest.fn(),
     onRefresh: jest.fn(),
-    onTrash: jest.fn(),
     onBackup: jest.fn(),
     onSave: jest.fn(),
+    onAddToAlbum: jest.fn(),
     canSave: true,
     said: '',
     refreshing: false,
@@ -77,12 +77,6 @@ describe('PhotosView', () => {
     expect(p.onOpen).toHaveBeenCalledWith('a');
   });
 
-  it('Trash opens from the Photos header', async () => {
-    const p = await show(snap([]));
-    await fireEvent.press(screen.getByRole('button', { name: 'Trash' }));
-    expect(p.onTrash).toHaveBeenCalled();
-  });
-
   it('the banner and the not-backed-up line open Backup', async () => {
     const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]), {
       backup: { total: 5, done: 4, waiting: null, running: true },
@@ -95,12 +89,12 @@ describe('PhotosView', () => {
     expect(screen.getByTestId('safety-banner').props.accessibilityHint).toBe('Opens Backup');
   });
 
-  it('Select, choose photos, Save', async () => {
+  it('Select, choose photos, Add to album', async () => {
     const items = [photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-11-03T13:00:00Z')];
     const p = await show(snap(items));
     await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
     expect(screen.getByText('Choose photos')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Add to album' })).toBeDisabled();
     const [a, b] = screen.getAllByRole('imagebutton');
     await fireEvent.press(a!);
     expect(p.onOpen).not.toHaveBeenCalled();
@@ -108,29 +102,31 @@ describe('PhotosView', () => {
     await fireEvent.press(b!);
     await fireEvent.press(screen.getAllByRole('imagebutton')[0]!);
     expect(screen.getByText('1 selected')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to album' }));
+    expect(p.onAddToAlbum).toHaveBeenCalledWith([items[1]]);
+    expect(screen.queryByText('1 selected')).toBeNull();
+  });
+
+  it('Save sits beside Add to album only with a drive on the box', async () => {
+    const items = [photo('a', '2026-11-03T14:00:00Z')];
+    const p = await show(snap(items));
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    await fireEvent.press(screen.getByRole('imagebutton'));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
-    expect(p.onSave).toHaveBeenCalledWith([items[1]]);
+    expect(p.onSave).toHaveBeenCalledWith(items);
+  });
+
+  it('no drive on the box: Select is there, Save is not', async () => {
+    await show(snap([photo('a', '2026-11-03T14:00:00Z')]), { canSave: false });
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('button', { name: 'Add to album' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
   });
 
   it('Cancel leaves selecting; tiles open again', async () => {
     const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
     await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
     await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
-    expect(screen.queryByText('Choose photos')).toBeNull();
-    await fireEvent.press(screen.getByRole('imagebutton'));
-    expect(p.onOpen).toHaveBeenCalledWith('a');
-  });
-
-  it('no drive on the box: no Select', async () => {
-    await show(snap([photo('a', '2026-11-03T14:00:00Z')]), { canSave: false });
-    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
-  });
-
-  it('the drive goes while selecting: selecting ends', async () => {
-    const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
-    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
-    expect(screen.getByText('Choose photos')).toBeOnTheScreen();
-    await screen.rerender(<PhotosView {...p} canSave={false} />);
     expect(screen.queryByText('Choose photos')).toBeNull();
     await fireEvent.press(screen.getByRole('imagebutton'));
     expect(p.onOpen).toHaveBeenCalledWith('a');

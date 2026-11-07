@@ -1,6 +1,8 @@
-import { photoItems } from '@cloudbox/core';
+import { parseScope } from '@cloudbox/core';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
-import { useMemo, useState } from 'react';
+import { useMemo, useRef, useState } from 'react';
+import { useAlbumPicker } from '@/albums/useAlbumPicker';
+import { walkItems } from '@/albums/walk';
 import { deletePhoneAssets, phoneAssetNow } from '@/backup/assets';
 import { BackupIndex } from '@/backup/index';
 import {
@@ -20,13 +22,23 @@ import { DeleteSheet } from '@/ui/DeleteSheet';
 type Sheet = { id: string; reason: NotRemovable | 'ask_shared' | null };
 
 export default function Photo() {
-  const { id } = useLocalSearchParams<{ id: string }>();
+  // `in`: where it was opened (an album, Favourites, Videos); Photos has none.
+  const { id, in: within } = useLocalSearchParams<{ id: string; in?: string }>();
+  const scope = useMemo(() => parseScope(within ?? null), [within]);
   const router = useRouter();
   const { banner, unlocked, boxDrive } = useSession();
   const lib = useLibrary();
-  const items = useMemo(() => (lib?.snapshot ? photoItems(lib.snapshot) : []), [lib?.snapshot]);
+  const opened = useRef<ReadonlySet<string> | null>(null);
+  const items = useMemo(() => {
+    if (!lib?.snapshot) return [];
+    const walk = walkItems(lib.snapshot, scope, opened.current);
+    opened.current = walk.ids;
+    return walk.items;
+  }, [lib?.snapshot, scope]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
   const save = useSessionSave(lib?.library);
+  const picker = useAlbumPicker(lib?.library, lib?.thumbs ?? NO_THUMBS);
+  const [last, setLast] = useState<'album' | 'save'>('album');
   if (!lib) return <Redirect href="/" />;
   if (!items.some((i) => i.id === id)) return null;
 
@@ -56,12 +68,21 @@ export default function Photo() {
         onDelete={(item) =>
           void openSheet(item.id).catch(() => setSheet({ id: item.id, reason: 'not_on_phone' }))
         }
-        onSave={(item) => save.start([item])}
+        onSave={(item) => {
+          setLast('save');
+          save.start([item]);
+        }}
         canSave={boxDrive !== null}
-        said={save.said}
+        onAlbum={(item) => {
+          setLast('album');
+          picker.start([item], scope.kind === 'album' ? scope.id : undefined);
+        }}
+        inAlbum={scope.kind === 'album'}
+        said={last === 'album' ? picker.said : save.said}
         onClose={() => router.back()}
       />
       {save.sheet}
+      {picker.sheet}
       {sheet ? (
         <DeleteSheet
           count={1}
@@ -78,3 +99,5 @@ export default function Photo() {
     </>
   );
 }
+
+const NO_THUMBS = { get: async () => null, peek: () => undefined, size: () => 0 };

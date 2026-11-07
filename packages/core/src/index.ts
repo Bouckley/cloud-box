@@ -34,6 +34,21 @@ export {
   type UploadResult,
 } from './upload.ts';
 export { bannerText, type BannerInput, type BannerText } from './banner.ts';
+export {
+  albumAdder,
+  albumList,
+  albumName,
+  parseScope,
+  photoCountText,
+  pickerChoices,
+  scopeItems,
+  scopeParam,
+  videoCountText,
+  type AlbumEntry,
+  type AlbumHome,
+  type AlbumTarget,
+  type Scope,
+} from './albums.ts';
 export { bytesText, numberText, sinceText } from './format.ts';
 export {
   countText,

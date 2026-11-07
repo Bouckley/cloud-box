@@ -19,6 +19,7 @@ async function show(items: ItemView[], backupOk: boolean, over = {}) {
     onDelete: jest.fn(),
     onSave: jest.fn(),
     canSave: true,
+    onAlbum: jest.fn(),
     onClose: jest.fn(),
     ...over,
   };
@@ -65,6 +66,19 @@ describe('Viewer', () => {
     const p = await show(items, true, { startId: 'b' });
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
     expect(p.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('Add to album opens the picker for the photo on screen', async () => {
+    const items = [photo('a', '2026-11-01T10:00:00Z'), photo('b', '2026-10-01T10:00:00Z')];
+    const p = await show(items, true, { startId: 'b' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Add to album' }));
+    expect(p.onAlbum).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('opened inside an album, it says Move to album', async () => {
+    await show([photo('a', '2026-11-01T10:00:00Z')], true, { inAlbum: true });
+    expect(screen.queryByRole('button', { name: 'Add to album' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Move to album' })).toBeOnTheScreen();
   });
 
   it('Save saves the photo on screen', async () => {

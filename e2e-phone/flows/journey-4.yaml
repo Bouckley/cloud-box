@@ -30,8 +30,11 @@ appId: com.bouckley.cloudbox
       JOBS_URL: '${JOBS_URL}'
       LIVE: '2'
       TRASHED: '1'
+# Trash lives under Albums › More (Task 13), as on the web.
 - tapOn:
-    label: 'Trash'
+    label: 'Albums'
+- tapOn:
+    label: 'Trash, 1'
 - assertVisible: '30 days left|29 days left'
 - tapOn:
     label: 'Restore .*'

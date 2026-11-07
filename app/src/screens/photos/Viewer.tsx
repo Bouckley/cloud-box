@@ -9,11 +9,11 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { COPY as SAVE } from '../../ui/SaveSheet';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import {
+  AlbumsIcon,
   CloseIcon,
   HeartIcon,
   PlayIcon,
@@ -21,6 +21,7 @@ import {
   ShieldCheckIcon,
   TrashIcon,
 } from '../../ui/icons';
+import { COPY as SAVE } from '../../ui/SaveSheet';
 
 const WHITE = '#FFFFFF';
 const DIM = 'rgba(255, 255, 255, 0.78)';
@@ -88,6 +89,8 @@ export function Viewer({
   onDelete,
   onSave,
   canSave,
+  onAlbum,
+  inAlbum = false,
   said = '',
   onClose,
 }: {
@@ -102,6 +105,10 @@ export function Viewer({
   onSave: (item: ItemView) => void;
   /** Save shows only while a drive is plugged into the box. */
   canSave: boolean;
+  /** Opens the album picker for the photo on screen. */
+  onAlbum: (item: ItemView) => void;
+  /** Opened inside an album: the button moves the photo out of it. */
+  inAlbum?: boolean;
   /** How saving is going, or how it went. */
   said?: string;
   onClose: () => void;
@@ -170,6 +177,14 @@ export function Viewer({
             </Text>
           ) : null}
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={inAlbum ? 'Move to album' : 'Add to album'}
+          onPress={() => onAlbum(item)}
+          style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+        >
+          <AlbumsIcon size={22} stroke={WHITE} />
+        </Pressable>
         {canSave ? (
           <Pressable
             accessibilityRole="button"

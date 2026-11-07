@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import Svg, { Path, Rect } from 'react-native-svg';
+import Svg, { Circle, Path, Rect } from 'react-native-svg';
 import { color } from '@/theme/tokens';
 
 type IconProps = { size?: number; stroke?: string };
@@ -162,5 +162,33 @@ export const SaveIcon = (p: IconProps) => (
     <Path d="M12 4v11" />
     <Path d="M7.5 10.5L12 15l4.5-4.5" />
     <Path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
+  </Icon>
+);
+
+export const PhotosIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="3" y="4" width="18" height="16" rx="3" />
+    <Circle cx="9" cy="10" r="2" />
+    <Path d="M21 16l-5-5-9 9" />
+  </Icon>
+);
+
+export const AlbumsIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="4" y="8" width="16" height="12" rx="2" />
+    <Path d="M7 5h10" />
+  </Icon>
+);
+
+export const VideoIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="3" y="6" width="13" height="12" rx="2" />
+    <Path d="M16 10l5-3v10l-5-3" />
+  </Icon>
+);
+
+export const ChevronRightIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M9 5l7 7-7 7" />
   </Icon>
 );

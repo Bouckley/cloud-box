@@ -44,6 +44,8 @@ import {
 
 export type BoxInfo = components['schemas']['BoxInfo'];
 export type Status = components['schemas']['Status'];
+/** A drive plugged into the box to copy onto (ADR 0013). */
+export type ExternalDrive = components['schemas']['ExternalDrive'];
 type Account = components['schemas']['Account'];
 
 /** The user's keys, in memory only while unlocked. */
@@ -70,6 +72,13 @@ export type Unlocked = {
   revokeDevice(id: string): Promise<void>;
   createPairingCode(): Promise<{ code: string; expiresAt: Date }>;
   status(): Promise<Status>;
+  /** The drive plugged into the box to copy onto, or null if there is none (ADR 0013). */
+  externalDrive(): Promise<ExternalDrive | null>;
+  /**
+   * Copies items onto that drive, still encrypted (the box never has the
+   * keys). Items in Trash or unknown are skipped. Owner only.
+   */
+  copyToExternalDrive(itemIds: string[]): Promise<{ copied: number; skipped: number }>;
   /** Wipes the keys from memory and ends the session. */
   lock(): void;
 };
@@ -567,6 +576,29 @@ export class Box {
       async status() {
         open();
         return must(await api.GET('/v1/status'));
+      },
+      async externalDrive() {
+        open();
+        try {
+          return must(await api.GET('/v1/drives/external'));
+        } catch (e) {
+          if (e instanceof BoxError && e.code === 'drive_missing') return null;
+          throw e;
+        }
+      },
+      async copyToExternalDrive(itemIds) {
+        open();
+        const total = { copied: 0, skipped: 0 };
+        for (let i = 0; i < itemIds.length; i += 1000) {
+          const r = must(
+            await api.POST('/v1/drives/external/copy', {
+              body: { itemIds: itemIds.slice(i, i + 1000) },
+            }),
+          );
+          total.copied += r.copied;
+          total.skipped += r.skipped;
+        }
+        return total;
       },
       lock: () => {
         locked = true;

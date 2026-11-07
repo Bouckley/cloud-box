@@ -20,6 +20,8 @@ export type RunningBox = {
   runJob(name: string): Promise<unknown>;
   /** Plug in or unplug the simulated backup drive. */
   setBackupPresent(present: boolean): Promise<void>;
+  /** Plug in or unplug a simulated external drive (ADR 0013). */
+  setExternalPresent(present: boolean): Promise<void>;
   logs(): string;
   stop(): Promise<void>;
 };
@@ -111,6 +113,9 @@ export async function startBoxd(o: { addr?: string } = {}): Promise<RunningBox> 
     runJob: (name) => devPost(`/dev/sim/jobs/${encodeURIComponent(name)}`),
     async setBackupPresent(present) {
       await devPost('/dev/sim/drives/backup', { present });
+    },
+    async setExternalPresent(present) {
+      await devPost('/dev/sim/drives/external', { present });
     },
     async pressButton() {
       await devPost('/dev/sim/button', { kind: 'short' });

@@ -11,7 +11,7 @@ import { memo, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
 import { color, radius, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../thumbs';
-import { PlayIcon } from './icons';
+import { CheckIcon, PlayIcon } from './icons';
 
 // Rounded like the web's tiles (radius xs), with room between them to read as separate.
 const GAP = 4;
@@ -50,11 +50,14 @@ const Tile = memo(function Tile({
   size,
   thumbs,
   onOpen,
+  selected,
 }: {
   item: ItemView;
   size: number;
   thumbs: Thumbs;
   onOpen: (item: ItemView) => void;
+  /** Undefined unless selecting. */
+  selected?: boolean | undefined;
 }) {
   const [uri, setUri] = useState(() => thumbs.peek(item.id) ?? null);
   useEffect(() => {
@@ -73,6 +76,7 @@ const Tile = memo(function Tile({
     <Pressable
       accessibilityRole="imagebutton"
       accessibilityLabel={tileLabel(item)}
+      {...(selected === undefined ? {} : { accessibilityState: { selected } })}
       onPress={() => onOpen(item)}
       style={({ pressed }) => [
         styles.tile,
@@ -85,6 +89,12 @@ const Tile = memo(function Tile({
         <View style={styles.video}>
           <PlayIcon size={12} />
           {length ? <Text style={styles.length}>{length}</Text> : null}
+        </View>
+      ) : null}
+      {selected ? <View style={styles.chosenTint} /> : null}
+      {selected !== undefined ? (
+        <View style={[styles.mark, selected && styles.markOn]}>
+          {selected ? <CheckIcon size={14} stroke="#FFFFFF" /> : null}
         </View>
       ) : null}
     </Pressable>
@@ -105,6 +115,7 @@ export function PhotoGrid({
   header,
   refreshing,
   onRefresh,
+  selected,
 }: {
   groups: Group[];
   grouping: Grouping;
@@ -115,6 +126,8 @@ export function PhotoGrid({
   header?: ReactElement;
   refreshing?: boolean;
   onRefresh?: () => void;
+  /** While selecting: the chosen item ids (tiles show a mark). */
+  selected?: ReadonlySet<string> | null | undefined;
 }) {
   const inner = width - 2 * space[4];
   const cols = columnsFor(grouping, inner);
@@ -128,6 +141,7 @@ export function PhotoGrid({
       keyExtractor={(r) => r.key}
       getItemType={(r) => r.kind}
       ListHeaderComponent={header}
+      extraData={selected}
       {...(onRefresh ? { onRefresh, refreshing: refreshing ?? false } : {})}
       contentContainerStyle={styles.content}
       renderItem={({ item: row }) =>
@@ -144,7 +158,14 @@ export function PhotoGrid({
         ) : (
           <View style={styles.row}>
             {row.items.map((item) => (
-              <Tile key={item.id} item={item} size={size} thumbs={thumbs} onOpen={onOpen} />
+              <Tile
+                key={item.id}
+                item={item}
+                size={size}
+                thumbs={thumbs}
+                onOpen={onOpen}
+                selected={selected ? selected.has(item.id) : undefined}
+              />
             ))}
           </View>
         )
@@ -180,5 +201,27 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(22, 24, 27, 0.6)',
   },
+  chosenTint: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    backgroundColor: 'rgba(255, 255, 255, 0.25)',
+  },
+  mark: {
+    position: 'absolute',
+    right: 5,
+    top: 5,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    borderWidth: 1.5,
+    borderColor: '#FFFFFF',
+    backgroundColor: 'rgba(22, 24, 27, 0.25)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  markOn: { backgroundColor: color.safe, borderColor: '#FFFFFF' },
   length: { color: '#FFFFFF', fontSize: 12, fontWeight: '600', fontVariant: ['tabular-nums'] },
 });

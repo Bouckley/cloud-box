@@ -1,4 +1,11 @@
-import { Box, ClientError, type BannerInput, type PairLink, type Unlocked } from '@cloudbox/core';
+import {
+  Box,
+  ClientError,
+  type BannerInput,
+  type ExternalDrive,
+  type PairLink,
+  type Unlocked,
+} from '@cloudbox/core';
 import {
   createContext,
   useCallback,
@@ -52,6 +59,12 @@ type SessionValue = {
   banner: BannerInput;
   /** Asks the box for its status now (pull to refresh). */
   refreshStatus(): Promise<void>;
+  /**
+   * A drive plugged into the box (not its own two), asked with the status;
+   * null when there is none or the box is out of reach. Save shows only
+   * while there is one (ADR 0013).
+   */
+  boxDrive: ExternalDrive | null;
 };
 
 const STATUS_EVERY_MS = 30_000;
@@ -272,13 +285,24 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   // The box's status for the banner: on open, every 30 s while the app is
   // in front, and at once on return (doc 12: the app polls, no live events).
   const [banner, setBanner] = useState<BannerInput>(CHECKING);
+  const [boxDrive, setBoxDrive] = useState<ExternalDrive | null>(null);
   const poll = useRef<() => Promise<void>>(async () => {});
   useEffect(() => {
     setBanner(CHECKING);
+    setBoxDrive(null);
     if (state !== 'ready' || !unlocked) return;
     let live = true;
     let timer: ReturnType<typeof setInterval> | null = null;
+    const pollDrive = async () => {
+      try {
+        const drive = await unlocked.externalDrive();
+        if (live) setBoxDrive(drive);
+      } catch {
+        if (live) setBoxDrive(null);
+      }
+    };
     poll.current = async () => {
+      void pollDrive();
       try {
         const status = await unlocked.status();
         if (live) setBanner({ kind: 'status', status });
@@ -321,8 +345,8 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   }, []);
 
   const value = useMemo(
-    () => ({ state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus }),
-    [state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus],
+    () => ({ state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus, boxDrive }),
+    [state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus, boxDrive],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

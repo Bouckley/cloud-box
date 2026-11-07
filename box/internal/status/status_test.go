@@ -275,3 +275,24 @@ func TestUpdateLight(t *testing.T) {
 		t.Errorf("backup unplugged: light %v, %v; want attention", f.sim.Light(), err)
 	}
 }
+
+func TestExternalDriveNotInStatus(t *testing.T) {
+	f := newFixture(t)
+	f.item(t, f.sess)
+	if _, err := f.rep.Run(context.Background()); err != nil {
+		t.Fatal(err)
+	}
+	f.sim.SetExternalPresent(true)
+	if err := f.sim.SetFill("external", 99); err != nil {
+		t.Fatal(err)
+	}
+	s := f.summary(t)
+	if !s.Safe || len(s.Warnings) != 0 {
+		t.Errorf("safe = %v, warnings %v; an external drive changes nothing", s.Safe, codes(s.Warnings))
+	}
+	for _, d := range s.Drives {
+		if d.Role != "main" && d.Role != "backup" {
+			t.Errorf("drives = %+v, want main and backup only", s.Drives)
+		}
+	}
+}

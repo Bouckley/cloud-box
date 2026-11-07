@@ -9,10 +9,18 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
+import { COPY as SAVE } from '../../ui/SaveSheet';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
-import { CloseIcon, HeartIcon, PlayIcon, ShieldCheckIcon, TrashIcon } from '../../ui/icons';
+import {
+  CloseIcon,
+  HeartIcon,
+  PlayIcon,
+  SaveIcon,
+  ShieldCheckIcon,
+  TrashIcon,
+} from '../../ui/icons';
 
 const WHITE = '#FFFFFF';
 const DIM = 'rgba(255, 255, 255, 0.78)';
@@ -78,6 +86,9 @@ export function Viewer({
   thumbs,
   onFavourite,
   onDelete,
+  onSave,
+  canSave,
+  said = '',
   onClose,
 }: {
   items: ItemView[];
@@ -87,6 +98,12 @@ export function Viewer({
   thumbs: Thumbs;
   onFavourite: (item: ItemView, on: boolean) => void;
   onDelete: (item: ItemView) => void;
+  /** Save to this iPhone or the box's drive (ADR 0013). */
+  onSave: (item: ItemView) => void;
+  /** Save shows only while a drive is plugged into the box. */
+  canSave: boolean;
+  /** How saving is going, or how it went. */
+  said?: string;
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -142,10 +159,27 @@ export function Viewer({
         </Pressable>
       </SafeAreaView>
       <SafeAreaView style={styles.bottom} edges={['bottom']}>
-        <View style={styles.status}>
-          {safe ? <ShieldCheckIcon size={20} stroke={WHITE} /> : null}
-          <Text style={[styles.statusText, { fontSize: t.sm }]}>{safeLine(item, backupOk)}</Text>
+        <View style={styles.words}>
+          <View style={styles.status}>
+            {safe ? <ShieldCheckIcon size={20} stroke={WHITE} /> : null}
+            <Text style={[styles.statusText, { fontSize: t.sm }]}>{safeLine(item, backupOk)}</Text>
+          </View>
+          {said ? (
+            <Text accessibilityLiveRegion="polite" style={[styles.said, { fontSize: t.sm }]}>
+              {said}
+            </Text>
+          ) : null}
         </View>
+        {canSave ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={SAVE.button}
+            onPress={() => onSave(item)}
+            style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+          >
+            <SaveIcon size={22} stroke={WHITE} />
+          </Pressable>
+        ) : null}
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Delete"
@@ -190,7 +224,9 @@ const styles = StyleSheet.create({
     paddingTop: space[3],
     backgroundColor: 'rgba(0, 0, 0, 0.6)',
   },
-  status: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  words: { flex: 1, gap: space[1] },
+  status: { flexDirection: 'row', alignItems: 'center', gap: space[2] },
+  said: { color: WHITE, lineHeight: 21 },
   statusText: { color: DIM, lineHeight: 21, flexShrink: 1 },
   round: {
     width: target,

@@ -115,6 +115,10 @@ func (s *Service) build(ctx context.Context, userIDs []string) (Summary, bool, e
 	}
 	mainPresent, backupPresent := false, false
 	for _, d := range drives {
+		// An external drive (ADR 0013) is the owner's, not the box's storage.
+		if d.Role != hal.RoleMain && d.Role != hal.RoleBackup {
+			continue
+		}
 		sum.Drives = append(sum.Drives, Drive{Role: d.Role, SizeBytes: d.SizeBytes, FreeBytes: d.FreeBytes})
 		switch d.Role {
 		case hal.RoleMain:

@@ -840,6 +840,64 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /v1/drives/external:
+    get:
+      operationId: getExternalDrive
+      summary: The external drive plugged into the box, if any (ADR 0013)
+      description: >
+        A drive the owner plugs in to copy items onto; never the box's own
+        storage or backup. 404 `drive_missing` when none is plugged in.
+      responses:
+        '200':
+          description: The drive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalDrive'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/drives/external/copy:
+    post:
+      operationId: copyToExternalDrive
+      summary: Copy items onto the external drive, still encrypted (ADR 0013)
+      description: >
+        Writes each item's blobs (ciphertext, verified by SHA-256) and its
+        encrypted record into `Cloud Box/` on the drive. Items that aren't
+        the caller's, are in Trash or don't exist are skipped. Owner only.
+        404 `drive_missing` when no drive is plugged in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds]
+              properties:
+                itemIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: How many were copied.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [copied, skipped]
+                properties:
+                  copied:
+                    type: integer
+                  skipped:
+                    type: integer
+        default:
+          $ref: '#/components/responses/Error'
+
 components:
   securitySchemes:
     bearer:
@@ -1416,3 +1474,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Error'
+
+    ExternalDrive:
+      type: object
+      additionalProperties: false
+      required: [model, sizeBytes, freeBytes]
+      properties:
+        model:
+          type: string
+          description: The drive's model as it reports it, for example `SanDisk Extreme`.
+        sizeBytes:
+          type: integer
+        freeBytes:
+          type: integer

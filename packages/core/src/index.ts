@@ -5,6 +5,7 @@ export {
   type Keys,
   type LoginResult,
   type PreparedSetup,
+  type ExternalDrive,
   type Status,
   type Unlocked,
 } from './account.ts';

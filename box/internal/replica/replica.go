@@ -5,13 +5,8 @@ package replica
 
 import (
 	"context"
-	"crypto/sha256"
 	"database/sql"
-	"encoding/hex"
 	"errors"
-	"io"
-	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/Bouckley/cloud-box/box/internal/blobs"
@@ -24,9 +19,6 @@ const Target = "backup"
 
 // ErrBackupMissing means the backup drive is not plugged in.
 var ErrBackupMissing = errors.New("backup drive missing")
-
-// errCopyBad means a copy did not match the blob's recorded SHA-256.
-var errCopyBad = errors.New("copy does not match")
 
 // Service copies blobs to the backup drive.
 type Service struct {
@@ -89,7 +81,7 @@ func (s *Service) Run(ctx context.Context) (Result, error) {
 		if err := ctx.Err(); err != nil {
 			return res, err
 		}
-		if err := copyBlob(main.Path, backup.Path, p); err != nil {
+		if err := blobs.CopyVerified(main.Path, backup.Path, p.id, p.sha256); err != nil {
 			res.Failed++
 			continue
 		}
@@ -99,61 +91,6 @@ func (s *Service) Run(ctx context.Context) (Result, error) {
 		res.Copied++
 	}
 	return res, nil
-}
-
-// copyBlob copies one blob into <backup>/tmp while hashing, fsyncs it,
-// renames it into place and reads it back from the drive. On any mismatch
-// the copy is removed.
-func copyBlob(mainRoot, backupRoot string, p pending) error {
-	src, err := os.Open(blobs.BlobPath(mainRoot, p.id))
-	if err != nil {
-		return err
-	}
-	defer src.Close()
-	blobs.DropCache(src) // hash the main drive's bytes, not memory
-	tmpDir := filepath.Join(backupRoot, "tmp")
-	if err := os.MkdirAll(tmpDir, 0o700); err != nil {
-		return err
-	}
-	tmp, err := os.CreateTemp(tmpDir, "copy-*")
-	if err != nil {
-		return err
-	}
-	defer os.Remove(tmp.Name()) // no-op after a successful rename
-	h := sha256.New()
-	if _, err := io.Copy(io.MultiWriter(tmp, h), src); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Sync(); err != nil {
-		tmp.Close()
-		return err
-	}
-	if err := tmp.Close(); err != nil {
-		return err
-	}
-	if hex.EncodeToString(h.Sum(nil)) != p.sha256 {
-		return errCopyBad // the main copy is damaged; M4's scrub reports it
-	}
-	dest := blobs.BlobPath(backupRoot, p.id)
-	if err := os.MkdirAll(filepath.Dir(dest), 0o700); err != nil {
-		return err
-	}
-	if err := os.Rename(tmp.Name(), dest); err != nil {
-		return err
-	}
-	if d, err := os.Open(filepath.Dir(dest)); err == nil {
-		_ = d.Sync()
-		d.Close()
-	}
-	if got, err := blobs.HashFileUncached(dest); err != nil || got != p.sha256 {
-		_ = os.Remove(dest)
-		if err == nil {
-			err = errCopyBad
-		}
-		return err
-	}
-	return nil
 }
 
 // record marks the blob's backup copy verified and bumps its item's seq.

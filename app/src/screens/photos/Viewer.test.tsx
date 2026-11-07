@@ -17,6 +17,8 @@ async function show(items: ItemView[], backupOk: boolean, over = {}) {
     thumbs: none,
     onFavourite: jest.fn(),
     onDelete: jest.fn(),
+    onSave: jest.fn(),
+    canSave: true,
     onClose: jest.fn(),
     ...over,
   };
@@ -63,5 +65,22 @@ describe('Viewer', () => {
     const p = await show(items, true, { startId: 'b' });
     await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
     expect(p.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('Save saves the photo on screen', async () => {
+    const items = [photo('a', '2026-11-01T10:00:00Z'), photo('b', '2026-10-01T10:00:00Z')];
+    const p = await show(items, true, { startId: 'b' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(p.onSave).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
+  });
+
+  it('no drive on the box: no Save', async () => {
+    await show([photo('a', '2026-11-01T10:00:00Z')], true, { canSave: false });
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('shows how saving is going', async () => {
+    await show([photo('a', '2026-11-01T10:00:00Z')], true, { said: 'Saving 1 of 1…' });
+    expect(screen.getByText('Saving 1 of 1…')).toBeOnTheScreen();
   });
 });

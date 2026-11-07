@@ -3,9 +3,10 @@ import {
   photoItems,
   type BannerInput,
   type Grouping,
+  type ItemView,
   type LibrarySnapshot,
 } from '@cloudbox/core';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   Pressable,
   RefreshControl,
@@ -20,7 +21,8 @@ import type { BackupState } from '@/backup/runner';
 import { color, radius, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import { PhotoGrid } from '../../ui/PhotoGrid';
-import { TrashIcon } from '../../ui/icons';
+import { SaveIcon, TrashIcon } from '../../ui/icons';
+import { COPY as SAVE } from '../../ui/SaveSheet';
 import { BackupLine, SafetyBanner } from '../../ui/SafetyBanner';
 
 const GROUPINGS: { value: Grouping; label: string }[] = [
@@ -68,6 +70,9 @@ export function PhotosView({
   onRefresh,
   onTrash,
   onBackup,
+  onSave,
+  canSave,
+  said,
   refreshing,
 }: {
   /** Null until the first sync. */
@@ -82,6 +87,12 @@ export function PhotosView({
   onTrash: () => void;
   /** The banner and the not-backed-up line open Backup. */
   onBackup: () => void;
+  /** Save (ADR 0013) the photos chosen while selecting. */
+  onSave: (items: ItemView[]) => void;
+  /** Select and Save show only while a drive is plugged into the box. */
+  canSave: boolean;
+  /** How saving is going, or how it went. */
+  said: string;
   refreshing: boolean;
 }) {
   const { width } = useWindowDimensions();
@@ -89,6 +100,19 @@ export function PhotosView({
   const items = useMemo(() => (snapshot ? photoItems(snapshot) : []), [snapshot]);
   const groups = useMemo(() => groupItems(items, grouping, { now }), [items, grouping, now]);
   const t = type('full');
+  // Null unless selecting (ids, as the grid marks them).
+  const [selected, setSelected] = useState<ReadonlySet<string> | null>(null);
+  const toggle = (item: ItemView) =>
+    setSelected((s) => {
+      const next = new Set(s);
+      if (next.has(item.id)) next.delete(item.id);
+      else next.add(item.id);
+      return next;
+    });
+  // The drive pulled out of the box mid-selection: nothing to save to.
+  useEffect(() => {
+    if (!canSave) setSelected(null);
+  }, [canSave]);
 
   const header = (
     <View style={styles.header}>
@@ -96,16 +120,33 @@ export function PhotosView({
         <Text accessibilityRole="header" style={[styles.title, { fontSize: t.xl + 6 }]}>
           Photos
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Trash"
-          onPress={onTrash}
-          hitSlop={4}
-          style={({ pressed }) => [styles.trash, pressed && styles.pressed]}
-        >
-          <TrashIcon size={22} stroke={color.ink2} />
-        </Pressable>
+        <View style={styles.tools}>
+          {canSave && items.length > 0 && !selected ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Select"
+              onPress={() => setSelected(new Set())}
+              style={({ pressed }) => [styles.select, pressed && styles.pressed]}
+            >
+              <Text style={[styles.selectText, { fontSize: t.body }]}>Select</Text>
+            </Pressable>
+          ) : null}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Trash"
+            onPress={onTrash}
+            hitSlop={4}
+            style={({ pressed }) => [styles.trash, pressed && styles.pressed]}
+          >
+            <TrashIcon size={22} stroke={color.ink2} />
+          </Pressable>
+        </View>
       </View>
+      {said ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.said, { fontSize: t.sm }]}>
+          {said}
+        </Text>
+      ) : null}
       <SafetyBanner input={banner} now={now} photoCount={items.length} onPress={onBackup} />
       <BackupLine state={backup} onPress={onBackup} />
       {items.length > 0 ? <Segmented value={grouping} onChange={setGrouping} /> : null}
@@ -120,7 +161,8 @@ export function PhotosView({
           grouping={grouping}
           width={width}
           thumbs={thumbs}
-          onOpen={(item) => onOpen(item.id)}
+          onOpen={(item) => (selected ? toggle(item) : onOpen(item.id))}
+          selected={selected}
           header={header}
           refreshing={refreshing}
           onRefresh={onRefresh}
@@ -136,6 +178,46 @@ export function PhotosView({
           </Text>
         </ScrollView>
       )}
+      {selected ? (
+        <View style={styles.bar} accessibilityLabel="Selection">
+          <Text accessibilityLiveRegion="polite" style={[styles.barCount, { fontSize: t.body }]}>
+            {selected.size === 0
+              ? 'Choose photos'
+              : selected.size === 1
+                ? '1 selected'
+                : `${selected.size.toLocaleString()} selected`}
+          </Text>
+          <View style={styles.barActions}>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={SAVE.button}
+              accessibilityState={{ disabled: selected.size === 0 }}
+              disabled={selected.size === 0}
+              onPress={() => {
+                onSave(items.filter((i) => selected.has(i.id)));
+                setSelected(null);
+              }}
+              style={({ pressed }) => [
+                styles.barButton,
+                styles.barPrimary,
+                pressed && styles.pressed,
+                selected.size === 0 && styles.off,
+              ]}
+            >
+              <SaveIcon size={18} stroke={color.surface} />
+              <Text style={[styles.barPrimaryText, { fontSize: t.body }]}>{SAVE.button}</Text>
+            </Pressable>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+              onPress={() => setSelected(null)}
+              style={({ pressed }) => [styles.barButton, pressed && styles.pressed]}
+            >
+              <Text style={[styles.barText, { fontSize: t.body }]}>Cancel</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
     </SafeAreaView>
   );
 }
@@ -154,6 +236,38 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   pressed: { opacity: 0.6 },
+  tools: { flexDirection: 'row', alignItems: 'center' },
+  select: { minHeight: target, justifyContent: 'center', paddingHorizontal: space[3] },
+  selectText: { color: color.safeStrong, fontWeight: '600' },
+  said: { color: color.ink2, lineHeight: 21, paddingHorizontal: space[1] },
+  bar: {
+    backgroundColor: color.surface,
+    borderTopWidth: StyleSheet.hairlineWidth,
+    borderTopColor: color.lineStrong,
+    paddingHorizontal: space[4],
+    paddingTop: space[3],
+    paddingBottom: space[6],
+    gap: space[3],
+  },
+  barCount: { color: color.ink, fontWeight: '600', textAlign: 'center' },
+  barActions: { flexDirection: 'row', flexWrap: 'wrap', gap: space[3] },
+  barButton: {
+    flexGrow: 1,
+    minHeight: target,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: space[2],
+    paddingHorizontal: space[4],
+    borderRadius: radius.pill,
+    borderWidth: 1,
+    borderColor: color.lineStrong,
+    backgroundColor: color.surface,
+  },
+  barPrimary: { backgroundColor: color.ink, borderColor: color.ink },
+  barPrimaryText: { color: color.surface, fontWeight: '700' },
+  barText: { color: color.ink, fontWeight: '600' },
+  off: { opacity: 0.55 },
   segmented: {
     flexDirection: 'row',
     padding: 3,

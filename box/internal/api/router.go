@@ -10,6 +10,7 @@ import (
 
 	"github.com/Bouckley/cloud-box/box/internal/auth"
 	"github.com/Bouckley/cloud-box/box/internal/blobs"
+	"github.com/Bouckley/cloud-box/box/internal/export"
 	"github.com/Bouckley/cloud-box/box/internal/hal/sim"
 	"github.com/Bouckley/cloud-box/box/internal/jobs"
 	"github.com/Bouckley/cloud-box/box/internal/library"
@@ -27,6 +28,8 @@ type Deps struct {
 	Library *library.Service
 	Trash   *trash.Service
 	Status  *status.Service
+	// Export copies items onto an external drive (ADR 0013).
+	Export *export.Service
 
 	// CertDER is the served TLS leaf certificate and Port the port boxd
 	// listens on: /v1/info publishes them for pairing (ADR 0011).
@@ -104,6 +107,8 @@ func NewRouter(d Deps) http.Handler {
 	}
 	if d.Auth != nil && d.Status != nil {
 		mux.HandleFunc("GET /v1/status", h.requireSession(h.getStatus))
+		mux.HandleFunc("GET /v1/drives/external", h.requireSession(h.getExternalDrive))
+		mux.HandleFunc("POST /v1/drives/external/copy", h.requireOwner(h.copyToExternalDrive))
 	}
 	registerDevSim(mux, h)
 	var root http.Handler = &jsonErrors{mux: mux}

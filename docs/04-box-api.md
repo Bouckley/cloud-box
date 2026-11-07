@@ -69,7 +69,9 @@ Endpoints marked *(Mn)* are not built yet; they arrive in that milestone.
 | GET | `/v1/events` *(M3)* | Server-sent events: upload progress, status changes, module attached |
 | GET | `/v1/box/drives` *(M4)* | Drive health |
 | GET | `/v1/box/modules` *(M9)* | Attached modules and whether each is verified |
-| POST | `/v1/box/export` *(M4)* | Export everything to a USB drive (still encrypted, plus a decrypt tool) |
+| GET | `/v1/drives/external` *(M3)* | The drive plugged into the box's spare USB port (model, size, free), or 404 `drive_missing` |
+| POST | `/v1/drives/external/copy` *(M3)* | Copy chosen items onto that drive, still encrypted (owner only; ADR 0013) |
+| POST | `/v1/box/export` *(M4)* | Export everything to a USB drive, building on `/v1/drives/external` (still encrypted, plus a decrypt tool) |
 
 ## Rules
 

@@ -30,6 +30,13 @@ export class File {
   async bytes() {
     return this.data().slice();
   }
+  create() {
+    if (mockFiles.has(this.uri)) throw new Error(`already there: ${this.uri}`);
+    mockFiles.set(this.uri, new Uint8Array());
+  }
+  async write(bytes: Uint8Array) {
+    mockFiles.set(this.uri, bytes.slice());
+  }
   delete() {
     this.data();
     mockFiles.delete(this.uri);
@@ -64,3 +71,20 @@ export const Paths = {
   cache: { uri: `${CONTAINER}Library/Caches/` },
   document: { uri: `${CONTAINER}Documents/` },
 };
+
+/** A directory is the files under its uri; deleting it deletes them. */
+export class Directory {
+  readonly uri: string;
+  constructor(...uris: (string | { uri: string })[]) {
+    const joined = uris
+      .map((u) => (typeof u === 'string' ? u : u.uri))
+      .reduce((a, b) => `${a.replace(/\/+$/, '')}/${b.replace(/^\/+/, '')}`);
+    this.uri = joined.endsWith('/') ? joined : `${joined}/`;
+  }
+  get exists() {
+    return [...mockFiles.keys()].some((k) => k.startsWith(this.uri));
+  }
+  delete() {
+    for (const k of [...mockFiles.keys()]) if (k.startsWith(this.uri)) mockFiles.delete(k);
+  }
+}

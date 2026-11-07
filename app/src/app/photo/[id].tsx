@@ -11,6 +11,7 @@ import {
   type RemoveDeps,
 } from '@/backup/removeFromPhone';
 import { setSharedLibrary, sharedLibrary } from '@/backup/sharedLibrary';
+import { useSessionSave } from '@/export/useSave';
 import { backupOk, backupPresentNow, useLibrary } from '@/library';
 import { Viewer } from '@/screens/photos/Viewer';
 import { useSession } from '@/session';
@@ -21,10 +22,11 @@ type Sheet = { id: string; reason: NotRemovable | 'ask_shared' | null };
 export default function Photo() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const { banner, unlocked } = useSession();
+  const { banner, unlocked, boxDrive } = useSession();
   const lib = useLibrary();
   const items = useMemo(() => (lib?.snapshot ? photoItems(lib.snapshot) : []), [lib?.snapshot]);
   const [sheet, setSheet] = useState<Sheet | null>(null);
+  const save = useSessionSave(lib?.library);
   if (!lib) return <Redirect href="/" />;
   if (!items.some((i) => i.id === id)) return null;
 
@@ -54,8 +56,12 @@ export default function Photo() {
         onDelete={(item) =>
           void openSheet(item.id).catch(() => setSheet({ id: item.id, reason: 'not_on_phone' }))
         }
+        onSave={(item) => save.start([item])}
+        canSave={boxDrive !== null}
+        said={save.said}
         onClose={() => router.back()}
       />
+      {save.sheet}
       {sheet ? (
         <DeleteSheet
           count={1}

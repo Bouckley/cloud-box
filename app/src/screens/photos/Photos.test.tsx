@@ -18,6 +18,9 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     onRefresh: jest.fn(),
     onTrash: jest.fn(),
     onBackup: jest.fn(),
+    onSave: jest.fn(),
+    canSave: true,
+    said: '',
     refreshing: false,
     ...over,
   };
@@ -90,5 +93,51 @@ describe('PhotosView', () => {
     await fireEvent.press(line);
     expect(p.onBackup).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('safety-banner').props.accessibilityHint).toBe('Opens Backup');
+  });
+
+  it('Select, choose photos, Save', async () => {
+    const items = [photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-11-03T13:00:00Z')];
+    const p = await show(snap(items));
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByText('Choose photos')).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled();
+    const [a, b] = screen.getAllByRole('imagebutton');
+    await fireEvent.press(a!);
+    expect(p.onOpen).not.toHaveBeenCalled();
+    expect(screen.getByText('1 selected')).toBeOnTheScreen();
+    await fireEvent.press(b!);
+    await fireEvent.press(screen.getAllByRole('imagebutton')[0]!);
+    expect(screen.getByText('1 selected')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    expect(p.onSave).toHaveBeenCalledWith([items[1]]);
+  });
+
+  it('Cancel leaves selecting; tiles open again', async () => {
+    const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByText('Choose photos')).toBeNull();
+    await fireEvent.press(screen.getByRole('imagebutton'));
+    expect(p.onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('no drive on the box: no Select', async () => {
+    await show(snap([photo('a', '2026-11-03T14:00:00Z')]), { canSave: false });
+    expect(screen.queryByRole('button', { name: 'Select' })).toBeNull();
+  });
+
+  it('the drive goes while selecting: selecting ends', async () => {
+    const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByText('Choose photos')).toBeOnTheScreen();
+    await screen.rerender(<PhotosView {...p} canSave={false} />);
+    expect(screen.queryByText('Choose photos')).toBeNull();
+    await fireEvent.press(screen.getByRole('imagebutton'));
+    expect(p.onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('shows how saving is going', async () => {
+    await show(snap([photo('a', '2026-11-03T14:00:00Z')]), { said: 'Saving 1 of 2…' });
+    expect(screen.getByText('Saving 1 of 2…')).toBeOnTheScreen();
   });
 });

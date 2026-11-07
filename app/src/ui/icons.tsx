@@ -149,3 +149,18 @@ export const ChevronLeftIcon = (p: IconProps) => (
     <Path d="M15 5l-7 7 7 7" />
   </Icon>
 );
+
+export const CheckIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M5 12.5l4.5 4.5L19 7.5" />
+  </Icon>
+);
+
+/** Save to a drive: an arrow down into a tray. */
+export const SaveIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M12 4v11" />
+    <Path d="M7.5 10.5L12 15l4.5-4.5" />
+    <Path d="M4 15v3a2 2 0 002 2h12a2 2 0 002-2v-3" />
+  </Icon>
+);

@@ -53,4 +53,25 @@ describe('PhotoGrid', () => {
     expect(columnsFor('years', 320)).toBe(6);
     expect(columnsFor('days', 1024)).toBe(8);
   });
+
+  it('selecting: chosen tiles are marked selected for screen readers', async () => {
+    const items = [photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-11-03T13:00:00Z')];
+    const groups = groupItems(items, 'days', { now: NOW, timeZone: 'UTC' });
+    const onOpen = jest.fn();
+    await render(
+      <PhotoGrid
+        groups={groups}
+        grouping="days"
+        width={390}
+        thumbs={thumbs}
+        onOpen={onOpen}
+        selected={new Set(['a'])}
+      />,
+    );
+    const [a, b] = screen.getAllByRole('imagebutton');
+    expect(a).toBeSelected();
+    expect(b).not.toBeSelected();
+    await fireEvent.press(b!);
+    expect(onOpen).toHaveBeenCalledWith(items[1]);
+  });
 });

@@ -360,5 +360,36 @@ describe('session', () => {
       await act(async () => fail(new ClientError('box_unreachable')));
       expect(result.current.banner).toEqual({ kind: 'unreachable' });
     });
+
+    it('a drive plugged into the box shows up with the status, and goes when unplugged', async () => {
+      jest.useFakeTimers();
+      jest.spyOn(AppState, 'addEventListener').mockReturnValue({ remove: () => {} } as never);
+      const DRIVE = { model: 'Samsung T7', sizeBytes: 1e12, freeBytes: 5e11 };
+      const externalDrive = jest.fn(async () => DRIVE as typeof DRIVE | null);
+      const status = jest.fn(async () => STATUS);
+      const box = fakeBox({
+        resume: jest.fn(async () => ({ ...UNLOCKED, status, externalDrive })),
+      });
+      const { d } = deps(box, SAVED);
+      const { result } = await start(d);
+      await waitFor(() => expect(result.current.boxDrive).toEqual(DRIVE));
+      externalDrive.mockResolvedValue(null);
+      await act(async () => jest.advanceTimersByTime(30_000));
+      expect(result.current.boxDrive).toBeNull();
+    });
+
+    it('no drive while the box is out of reach', async () => {
+      const externalDrive = jest.fn(async () => {
+        throw new ClientError('box_unreachable');
+      });
+      const status = jest.fn(async () => STATUS);
+      const box = fakeBox({
+        resume: jest.fn(async () => ({ ...UNLOCKED, status, externalDrive })),
+      });
+      const { d } = deps(box, SAVED);
+      const { result } = await start(d);
+      await waitFor(() => expect(externalDrive).toHaveBeenCalled());
+      expect(result.current.boxDrive).toBeNull();
+    });
   });
 });

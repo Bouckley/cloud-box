@@ -168,3 +168,25 @@ func TestLightStateStrings(t *testing.T) {
 		}
 	}
 }
+
+func TestExternalDrivePluggedIn(t *testing.T) {
+	s, _ := newSim(t)
+	if _, ok := listDrives(t, s)["external"]; ok {
+		t.Fatal("an external drive is listed before one is plugged in")
+	}
+	s.SetExternalPresent(true)
+	ext, err := s.HAL().Drive(context.Background(), hal.RoleExternal)
+	if err != nil {
+		t.Fatalf("Drive(external): %v", err)
+	}
+	if !strings.HasSuffix(ext.Path, "sim-external") || ext.Model == "" || ext.SizeBytes == 0 {
+		t.Errorf("external = %+v, want …/sim-external with a model and size", ext)
+	}
+	if fi, err := os.Stat(ext.Path); err != nil || !fi.IsDir() {
+		t.Errorf("external path: %v", err)
+	}
+	s.SetExternalPresent(false)
+	if _, err := s.HAL().Drive(context.Background(), hal.RoleExternal); !errors.Is(err, hal.ErrDriveMissing) {
+		t.Errorf("Drive(external) unplugged error = %v, want ErrDriveMissing", err)
+	}
+}

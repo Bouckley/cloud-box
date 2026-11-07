@@ -18,6 +18,7 @@ import (
 	"github.com/Bouckley/cloud-box/box/internal/blobs"
 	"github.com/Bouckley/cloud-box/box/internal/config"
 	"github.com/Bouckley/cloud-box/box/internal/devcert"
+	"github.com/Bouckley/cloud-box/box/internal/export"
 	"github.com/Bouckley/cloud-box/box/internal/hal"
 	"github.com/Bouckley/cloud-box/box/internal/hal/sim"
 	"github.com/Bouckley/cloud-box/box/internal/jobs"
@@ -99,7 +100,7 @@ func New(cfg config.Config, version string, logger *slog.Logger) (*Server, error
 	}
 	deps := api.Deps{
 		Version: version, Logger: logger, Auth: authSvc, Blobs: blobSvc, Library: lib,
-		Trash: trashSvc, Status: st, Sim: hw, Jobs: runner, Web: web.Handler(),
+		Trash: trashSvc, Status: st, Export: export.New(db, h, lib), Sim: hw, Jobs: runner, Web: web.Handler(),
 		CertDER: cert.Certificate[0],
 	}
 

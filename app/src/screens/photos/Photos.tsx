@@ -20,6 +20,7 @@ import type { BackupState } from '@/backup/runner';
 import { color, radius, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import { PhotoGrid } from '../../ui/PhotoGrid';
+import { TrashIcon } from '../../ui/icons';
 import { BackupLine, SafetyBanner } from '../../ui/SafetyBanner';
 
 const GROUPINGS: { value: Grouping; label: string }[] = [
@@ -65,6 +66,7 @@ export function PhotosView({
   now,
   onOpen,
   onRefresh,
+  onTrash,
   refreshing,
 }: {
   /** Null until the first sync. */
@@ -75,6 +77,8 @@ export function PhotosView({
   now: Date;
   onOpen: (id: string) => void;
   onRefresh: () => void;
+  /** Until the Box tab (Task 14) holds it, Trash opens from here. */
+  onTrash: () => void;
   refreshing: boolean;
 }) {
   const { width } = useWindowDimensions();
@@ -85,9 +89,20 @@ export function PhotosView({
 
   const header = (
     <View style={styles.header}>
-      <Text accessibilityRole="header" style={[styles.title, { fontSize: t.xl + 6 }]}>
-        Photos
-      </Text>
+      <View style={styles.titleRow}>
+        <Text accessibilityRole="header" style={[styles.title, { fontSize: t.xl + 6 }]}>
+          Photos
+        </Text>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Trash"
+          onPress={onTrash}
+          hitSlop={4}
+          style={({ pressed }) => [styles.trash, pressed && styles.pressed]}
+        >
+          <TrashIcon size={22} stroke={color.ink2} />
+        </Pressable>
+      </View>
       <SafetyBanner input={banner} now={now} photoCount={items.length} />
       <BackupLine state={backup} />
       {items.length > 0 ? <Segmented value={grouping} onChange={setGrouping} /> : null}
@@ -126,7 +141,16 @@ const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.ground },
   pad: { paddingHorizontal: space[4] },
   header: { gap: space[3], paddingTop: space[2] },
+  titleRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   title: { color: color.ink, fontWeight: '700', letterSpacing: -0.4, marginBottom: space[1] },
+  trash: {
+    width: target,
+    height: target,
+    borderRadius: target / 2,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  pressed: { opacity: 0.6 },
   segmented: {
     flexDirection: 'row',
     padding: 3,

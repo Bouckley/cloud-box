@@ -77,4 +77,12 @@ describe('BackupIndex', () => {
     await (await BackupIndex.open()).put(row('A1'));
     expect(await (await BackupIndex.open()).all()).toEqual([row('A1')]);
   });
+
+  it('finds the phone asset backed up as a box item', async () => {
+    const ix = await BackupIndex.open();
+    await ix.put(row('A1', { state: 'uploaded', itemId: 'i1' }));
+    await ix.put(row('A2'));
+    expect(await ix.byItem('i1')).toMatchObject({ assetId: 'A1' });
+    expect(await ix.byItem('nope')).toBeNull();
+  });
 });

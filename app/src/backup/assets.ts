@@ -173,3 +173,16 @@ export async function openAsset(a: PhoneAsset): Promise<OpenedAsset> {
     throw e;
   }
 }
+
+/**
+ * Deletes phone assets through iOS's own prompt (they go to Recently
+ * Deleted). False when the person declines or iOS refuses.
+ */
+export async function deletePhoneAssets(ids: string[]): Promise<boolean> {
+  try {
+    await Asset.delete(ids.map((id) => new Asset(id)));
+    return true;
+  } catch {
+    return false;
+  }
+}

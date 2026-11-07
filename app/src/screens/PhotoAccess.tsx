@@ -27,13 +27,13 @@ export function PhotoAccessScreen() {
 
   const next = async () => {
     if (limited) {
-      router.replace('/photos');
+      router.replace('/auto-backup');
       return;
     }
     setBusy(true);
     try {
       const p = await MediaLibrary.requestPermissionsAsync();
-      if (p.granted && p.accessPrivileges === 'all') router.replace('/photos');
+      if (p.granted && p.accessPrivileges === 'all') router.replace('/auto-backup');
       else setLimited(true);
     } finally {
       setBusy(false);

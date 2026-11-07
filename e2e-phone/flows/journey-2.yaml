@@ -24,6 +24,10 @@ appId: com.bouckley.cloudbox
     commands:
       - tapOn: 'Allow.*'
 - extendedWaitUntil:
+    visible: 'Back up automatically?'
+    timeout: 30000
+- tapOn: 'Not now'
+- extendedWaitUntil:
     visible: 'Photos'
     timeout: 30000
 

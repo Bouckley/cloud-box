@@ -16,6 +16,7 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     now: NOW,
     onOpen: jest.fn(),
     onRefresh: jest.fn(),
+    onTrash: jest.fn(),
     refreshing: false,
     ...over,
   };
@@ -70,5 +71,11 @@ describe('PhotosView', () => {
     const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
     await fireEvent.press(screen.getByRole('imagebutton'));
     expect(p.onOpen).toHaveBeenCalledWith('a');
+  });
+
+  it('Trash opens from the Photos header', async () => {
+    const p = await show(snap([]));
+    await fireEvent.press(screen.getByRole('button', { name: 'Trash' }));
+    expect(p.onTrash).toHaveBeenCalled();
   });
 });

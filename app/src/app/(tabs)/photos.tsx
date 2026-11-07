@@ -33,6 +33,7 @@ export default function Photos() {
       now={new Date()}
       onOpen={(id) => router.push({ pathname: '/photo/[id]', params: { id } })}
       onRefresh={() => void onRefresh()}
+      onTrash={() => router.push('/trash')}
       refreshing={refreshing}
     />
   );

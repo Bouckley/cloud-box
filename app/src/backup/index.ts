@@ -71,6 +71,15 @@ export class BackupIndex {
     return s ? fromStored(s) : null;
   }
 
+  /** The phone asset backed up as this box item, if any. */
+  async byItem(itemId: string): Promise<Row | null> {
+    const s = await this.db.getFirstAsync<Stored>(
+      'SELECT * FROM assets WHERE item_id = ? LIMIT 1',
+      itemId,
+    );
+    return s ? fromStored(s) : null;
+  }
+
   /** Saves a row. A photo marked `never` stays `never`. */
   async put(r: Row): Promise<void> {
     await this.db.runAsync(

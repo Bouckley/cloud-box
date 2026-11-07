@@ -127,3 +127,25 @@ export const CloseIcon = (p: IconProps) => (
     <Path d="M18 6L6 18" />
   </Icon>
 );
+
+export const TrashIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 7h16" />
+    <Path d="M10 11v6M14 11v6" />
+    <Path d="M6 7l1 12a2 2 0 002 2h6a2 2 0 002-2l1-12" />
+    <Path d="M9 7V4h6v3" />
+  </Icon>
+);
+
+export const RestoreIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M4 12a8 8 0 108-8 8 8 0 00-6 2.7L4 9" />
+    <Path d="M4 4v5h5" />
+  </Icon>
+);
+
+export const ChevronLeftIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Path d="M15 5l-7 7 7 7" />
+  </Icon>
+);

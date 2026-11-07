@@ -1,0 +1,44 @@
+# Shared start for journeys 3 and 4 (run.ts --seed 3): pair, allow photos,
+# turn on automatic backup, and wait until the box says all 3 are safe
+# (the box copies to its backup drive via JOBS_URL/replicate).
+appId: com.bouckley.cloudbox
+---
+- launchApp:
+    clearState: true
+- openLink: '${PAIR_LINK}'
+- assertVisible: 'Type your box password'
+- tapOn:
+    label: 'Password'
+- inputText: '${PASSWORD}'
+- tapOn: 'Connect'
+- extendedWaitUntil:
+    visible: 'Back up all your photos'
+    timeout: 60000
+- tapOn: 'Continue'
+- runFlow:
+    when:
+      visible: 'Allow.*'
+    commands:
+      - tapOn: 'Allow.*'
+- extendedWaitUntil:
+    visible: 'Back up automatically?'
+    timeout: 30000
+- tapOn: 'Turn on'
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 30000
+# Uploads finish, then the box copies them; refresh until the banner agrees.
+- repeat:
+    while:
+      notVisible: 'All 3 photos are safe'
+    times: 30
+    commands:
+      - runScript:
+          file: ../scripts/replicate.js
+          env:
+            JOBS_URL: '${JOBS_URL}'
+      - swipe:
+          direction: DOWN
+      - waitForAnimationToEnd:
+          timeout: 4000
+- assertVisible: 'All 3 photos are safe'

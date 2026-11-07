@@ -6,7 +6,8 @@
 // PAIR_LINK, WRONG_PAIR_LINK, PASSWORD, BOX_DEV, JOBS_URL and the pinning values (BOX_ADDR,
 // BOX_DEAD_ADDR, CERT_SHA256, WRONG_CERT_SHA256). JOBS_URL is plain HTTP on
 // this machine (Maestro's scripts can't trust the box's certificate):
-// POST JOBS_URL/replicate runs the box's replicate job. Prints step names only: never the
+// POST JOBS_URL/replicate runs the box's replicate job; GET JOBS_URL/items
+// answers {live, trashed}, the box's item counts (journeys 3 and 4). Prints step names only: never the
 // password, the link or the code.
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:http';
@@ -126,6 +127,22 @@ try {
 
   // The box's jobs for flows, on this machine only.
   const jobs = createServer((req, res) => {
+    if (req.method === 'GET' && req.url === '/items') {
+      me.library.sync().then(
+        () => {
+          let live = 0;
+          let trashed = 0;
+          for (const item of me.library.snapshot().items.values()) {
+            if (item.trashedAt) trashed++;
+            else live++;
+          }
+          res.writeHead(200, { 'content-type': 'application/json' });
+          res.end(JSON.stringify({ live, trashed }));
+        },
+        () => res.writeHead(500).end(),
+      );
+      return;
+    }
     const job = /^\/(replicate|purge|cleanup|light)$/.exec(req.url ?? '')?.[1];
     if (req.method !== 'POST' || !job) {
       res.writeHead(404).end();

@@ -12,7 +12,7 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
-import { CloseIcon, HeartIcon, PlayIcon, ShieldCheckIcon } from '../../ui/icons';
+import { CloseIcon, HeartIcon, PlayIcon, ShieldCheckIcon, TrashIcon } from '../../ui/icons';
 
 const WHITE = '#FFFFFF';
 const DIM = 'rgba(255, 255, 255, 0.78)';
@@ -77,6 +77,7 @@ export function Viewer({
   previews,
   thumbs,
   onFavourite,
+  onDelete,
   onClose,
 }: {
   items: ItemView[];
@@ -85,6 +86,7 @@ export function Viewer({
   previews: Thumbs;
   thumbs: Thumbs;
   onFavourite: (item: ItemView, on: boolean) => void;
+  onDelete: (item: ItemView) => void;
   onClose: () => void;
 }) {
   const { width } = useWindowDimensions();
@@ -144,6 +146,14 @@ export function Viewer({
           {safe ? <ShieldCheckIcon size={20} stroke={WHITE} /> : null}
           <Text style={[styles.statusText, { fontSize: t.sm }]}>{safeLine(item, backupOk)}</Text>
         </View>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Delete"
+          onPress={() => onDelete(item)}
+          style={({ pressed }) => [styles.round, pressed && styles.pressed]}
+        >
+          <TrashIcon size={22} stroke={WHITE} />
+        </Pressable>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Favourite"

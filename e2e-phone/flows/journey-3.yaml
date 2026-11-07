@@ -1,0 +1,33 @@
+# Journey 3 on the phone (Task 11): free a photo off the iPhone. It stays
+# safe on the box: still in the timeline, and the box still has it, not in
+# Trash. run.ts --seed 3. Runs in Task 16 on the iOS simulator.
+appId: com.bouckley.cloudbox
+---
+- runFlow: _backed-up-3.yaml
+- tapOn:
+    label: 'Photo, .*'
+    index: 0
+- tapOn:
+    label: 'Delete'
+- assertVisible: 'Delete this photo?'
+- tapOn: 'Remove from iPhone and iCloud.*'
+# First time only: the Shared Library question (owner ruling, Task 11).
+- assertVisible: 'Do you use an iCloud Shared Library?'
+- tapOn: "No, I don't"
+# iOS's own prompt; the photo goes to Recently Deleted.
+- runFlow:
+    when:
+      visible: '.*[Dd]elete.*'
+    commands:
+      - tapOn:
+          text: 'Delete'
+          index: -1
+- tapOn:
+    label: 'Close'
+- assertVisible: 'All 3 photos are safe'
+- runScript:
+    file: ../scripts/items.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      LIVE: '3'
+      TRASHED: '0'

@@ -16,6 +16,7 @@ async function show(items: ItemView[], backupOk: boolean, over = {}) {
     previews: none,
     thumbs: none,
     onFavourite: jest.fn(),
+    onDelete: jest.fn(),
     onClose: jest.fn(),
     ...over,
   };
@@ -55,5 +56,12 @@ describe('Viewer', () => {
     expect(screen.getByLabelText(/^Photo, October 1, 2026, /)).toBeOnTheScreen();
     await fireEvent.press(screen.getByRole('button', { name: 'Close' }));
     expect(p.onClose).toHaveBeenCalled();
+  });
+
+  it('Delete asks what to do with the photo on screen', async () => {
+    const items = [photo('a', '2026-11-01T10:00:00Z'), photo('b', '2026-10-01T10:00:00Z')];
+    const p = await show(items, true, { startId: 'b' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(p.onDelete).toHaveBeenCalledWith(expect.objectContaining({ id: 'b' }));
   });
 });

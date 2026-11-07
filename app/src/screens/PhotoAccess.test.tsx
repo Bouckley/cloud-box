@@ -29,7 +29,7 @@ describe('PhotoAccessScreen', () => {
     mockAnswer = { granted: true, accessPrivileges: 'all' };
     await render(<PhotoAccessScreen />);
     await cont();
-    expect(mockReplace).toHaveBeenCalledWith('/photos');
+    expect(mockReplace).toHaveBeenCalledWith('/auto-backup');
   });
 
   it('only some photos: says so, offers Settings, and Continue still goes on', async () => {
@@ -42,7 +42,7 @@ describe('PhotoAccessScreen', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Open Settings' }));
     expect(openSettings).toHaveBeenCalled();
     await cont();
-    expect(mockReplace).toHaveBeenCalledWith('/photos');
+    expect(mockReplace).toHaveBeenCalledWith('/auto-backup');
     expect(mockRequest).toHaveBeenCalledTimes(1);
   });
 

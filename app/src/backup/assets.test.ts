@@ -1,4 +1,4 @@
-import { listAssets, openAsset, type PhoneAsset } from './assets';
+import { deletePhoneAssets, listAssets, openAsset, type PhoneAsset } from './assets';
 
 jest.mock('expo-file-system', () => jest.requireActual('../../test/mocks/expoFileSystem'));
 
@@ -50,6 +50,10 @@ jest.mock('expo-media-library', () => {
     async getFilename() {
       return mockLibrary.files[this.id]?.filename ?? 'IMG.HEIC';
     }
+    static async delete(assets: Asset[]) {
+      if (mockLibrary.declineDelete) throw new Error('User declined');
+      mockLibrary.deleted.push(...assets.map((a) => a.id));
+    }
     async getLivePhotoVideoUri() {
       const f = mockLibrary.files[this.id];
       if (f?.liveError) throw new Error('live failed');
@@ -81,6 +85,8 @@ const mockLibrary = {
   items: [] as Meta[],
   queries: [] as { filter: string[]; order: unknown; limit: number; offset: number }[],
   uriCalls: [] as { id: string; options: unknown }[],
+  deleted: [] as string[],
+  declineDelete: false,
   files: {} as Record<
     string,
     { uri: string; filename?: string; live?: string; liveError?: boolean }
@@ -219,5 +225,22 @@ describe('openAsset', () => {
     expect(Array.from(await opened.file.slice(10, 14))).toEqual([10, 11, 12, 13]);
     expect(Array.from(await opened.file.slice(98, 120))).toEqual([98, 99]);
     expect(fs.mockOpenHandles.size).toBe(0);
+  });
+});
+
+describe('deletePhoneAssets', () => {
+  beforeEach(() => {
+    mockLibrary.deleted = [];
+    mockLibrary.declineDelete = false;
+  });
+
+  it('deletePhoneAssets deletes the assets through iOS and says so', async () => {
+    await expect(deletePhoneAssets(['A1', 'A2'])).resolves.toBe(true);
+    expect(mockLibrary.deleted).toEqual(['A1', 'A2']);
+  });
+
+  it('deletePhoneAssets is false when the person declines the iOS prompt', async () => {
+    mockLibrary.declineDelete = true;
+    await expect(deletePhoneAssets(['A1'])).resolves.toBe(false);
   });
 });

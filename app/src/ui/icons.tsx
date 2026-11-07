@@ -35,6 +35,14 @@ export const WarningIcon = (p: IconProps) => (
   </Icon>
 );
 
+/** A drive on the box (Copies). */
+export const DriveIcon = (p: IconProps) => (
+  <Icon {...p}>
+    <Rect x="3" y="6" width="18" height="12" rx="2" />
+    <Path d="M7 12h6" />
+  </Icon>
+);
+
 /** The product mark. */
 export const BoxIcon = (p: IconProps) => (
   <Icon {...p}>

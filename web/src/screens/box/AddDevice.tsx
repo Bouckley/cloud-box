@@ -1,11 +1,10 @@
-import { pairLink } from '@cloudbox/core';
+import { codeGroups, pairLink } from '@cloudbox/core';
 import { useState } from 'react';
 import { QrCode } from '../../app/qr.tsx';
 import { useBox, useUnlocked } from '../../app/session.tsx';
 import { FieldError, generalProblem } from '../forms.tsx';
 
-/** "ABCD EFGH IJKL …": easier to read out and type. */
-export const codeGroups = (code: string) => code.match(/.{1,4}/g) ?? [code];
+export { codeGroups } from '@cloudbox/core';
 
 /**
  * Box › Add a device: a single-use code for a new browser or phone, in groups

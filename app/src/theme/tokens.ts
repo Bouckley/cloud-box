@@ -28,6 +28,9 @@ export const color = {
   danger: '#B3261E',
   dangerTint: '#FBE9E7',
   focus: '#1F5A41',
+  /** Storage bar parts (the web's usage colours). */
+  usageVideos: '#7FB89B',
+  usageOther: '#9A9D98',
 } as const;
 
 /** 4-based spacing, in points. */

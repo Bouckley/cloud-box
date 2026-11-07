@@ -97,6 +97,34 @@ describe('session', () => {
     expect(result.current.unlocked).toBeNull();
   });
 
+  it('revoking this phone forgets its keys and shows the pairing screen', async () => {
+    const revokeDevice = jest.fn(async () => {});
+    const box = fakeBox({ resume: jest.fn(async () => ({ ...UNLOCKED, revokeDevice })) });
+    const { d, saved } = deps(box, SAVED);
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+    await act(async () => result.current.removeThisPhone());
+    expect(revokeDevice).toHaveBeenCalledWith('d');
+    expect(box.forget).toHaveBeenCalled();
+    expect(saved()).toBeUndefined();
+    expect(result.current.state).toBe('revoked');
+    expect(result.current.unlocked).toBeNull();
+  });
+
+  it('revoking this phone fails: it stays paired', async () => {
+    const revokeDevice = jest.fn(async () => {
+      throw new ClientError('box_unreachable');
+    });
+    const box = fakeBox({ resume: jest.fn(async () => ({ ...UNLOCKED, revokeDevice })) });
+    const { d, saved } = deps(box, SAVED);
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+    expect(await failure(() => result.current.removeThisPhone())).toBeInstanceOf(ClientError);
+    expect(box.forget).not.toHaveBeenCalled();
+    expect(saved()).toEqual(SAVED);
+    expect(result.current.state).toBe('ready');
+  });
+
   it("a box that doesn't answer at launch can be tried again", async () => {
     let answer = false;
     const box = fakeBox({

@@ -6,7 +6,7 @@ import { ChevronLeftIcon, NoSignalIcon, ShieldCheckIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { Page } from '../ui/Page';
 
-// M3 Copy table, "Backup page". Helper settings joins it with Task 14.
+// M3 Copy table, "Backup page".
 export const COPY = {
   title: 'Backup',
   progress: (done: number, total: number) =>
@@ -19,6 +19,7 @@ export const COPY = {
   freeUp: 'Free up space',
   now: 'Back up now',
   running: 'Backing up…',
+  helper: 'Helper settings',
 };
 
 /**
@@ -31,6 +32,7 @@ export function BackupView({
   onAuto,
   onFreeUp,
   onBackUpNow,
+  onHelper,
   onClose,
 }: {
   /** Null until the backup has counted the phone's photos. */
@@ -41,6 +43,8 @@ export function BackupView({
   onFreeUp: () => void;
   /** Uploads what's left now, whether or not automatic backup is on. */
   onBackUpNow: () => void;
+  /** Opens Helper settings (behind the box password). */
+  onHelper: () => void;
   onClose: () => void;
 }) {
   const t = type('full');
@@ -105,17 +109,23 @@ export function BackupView({
         <Text style={[styles.offLine, { fontSize: t.sm }]}>{COPY.autoOff}</Text>
       ) : null}
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={COPY.freeUp}
-        onPress={onFreeUp}
-        style={({ pressed }) => [styles.card, styles.linkRow, pressed && styles.pressed]}
-      >
-        <Text style={[styles.settingTitle, { fontSize: t.body }]}>{COPY.freeUp}</Text>
-        <View style={styles.chevron}>
-          <ChevronLeftIcon size={20} stroke={color.ink2} />
-        </View>
-      </Pressable>
+      {[
+        { label: COPY.freeUp, onPress: onFreeUp },
+        { label: COPY.helper, onPress: onHelper },
+      ].map((l) => (
+        <Pressable
+          key={l.label}
+          accessibilityRole="button"
+          accessibilityLabel={l.label}
+          onPress={l.onPress}
+          style={({ pressed }) => [styles.card, styles.linkRow, pressed && styles.pressed]}
+        >
+          <Text style={[styles.settingTitle, { fontSize: t.body }]}>{l.label}</Text>
+          <View style={styles.chevron}>
+            <ChevronLeftIcon size={20} stroke={color.ink2} />
+          </View>
+        </Pressable>
+      ))}
     </Page>
   );
 }

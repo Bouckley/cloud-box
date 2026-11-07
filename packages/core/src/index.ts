@@ -49,6 +49,15 @@ export {
   type AlbumTarget,
   type Scope,
 } from './albums.ts';
+export {
+  backupRow,
+  codeGroups,
+  storageParts,
+  storageSegments,
+  type CopyRow,
+  type StorageParts,
+  type StorageSegment,
+} from './box.ts';
 export { bytesText, numberText, sinceText } from './format.ts';
 export {
   countText,

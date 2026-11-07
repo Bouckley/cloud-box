@@ -3,6 +3,7 @@ import { StatusBar } from 'expo-status-bar';
 
 import { registerBackupTask } from '@/backup/background';
 import { phoneDeps, SessionProvider } from '@/session';
+import { ModeProvider } from '@/settings';
 import { color } from '@/theme/tokens';
 
 // At module scope: iOS may start the app in the background only to run the
@@ -15,19 +16,21 @@ export const unstable_settings = { anchor: '(tabs)' };
 export default function RootLayout() {
   return (
     <SessionProvider>
-      <StatusBar style="dark" />
-      <Stack
-        screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
-      >
-        <Stack.Screen
-          name="photo/[id]"
-          options={{
-            presentation: 'fullScreenModal',
-            animation: 'fade',
-            contentStyle: { backgroundColor: '#000000' },
-          }}
-        />
-      </Stack>
+      <ModeProvider>
+        <StatusBar style="dark" />
+        <Stack
+          screenOptions={{ headerShown: false, contentStyle: { backgroundColor: color.ground } }}
+        >
+          <Stack.Screen
+            name="photo/[id]"
+            options={{
+              presentation: 'fullScreenModal',
+              animation: 'fade',
+              contentStyle: { backgroundColor: '#000000' },
+            }}
+          />
+        </Stack>
+      </ModeProvider>
     </SessionProvider>
   );
 }

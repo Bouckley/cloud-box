@@ -65,6 +65,10 @@ type SessionValue = {
    * while there is one (ADR 0013).
    */
   boxDrive: ExternalDrive | null;
+  /** Where the box answers and its certificate, for the Add a device QR. */
+  boxInfo(): Promise<{ addresses: string[]; certSha256: string }>;
+  /** Revokes this phone on the box, forgets its keys and the box: pairing shows. */
+  removeThisPhone(): Promise<void>;
 };
 
 const STATUS_EVERY_MS = 30_000;
@@ -335,6 +339,18 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
 
   const refreshStatus = useCallback(() => poll.current(), []);
 
+  const boxInfo = useCallback(async () => {
+    if (!boxRef.current) throw new ClientError('not_paired');
+    return boxRef.current.info();
+  }, []);
+
+  const removeThisPhone = useCallback(async () => {
+    if (!unlocked || !boxRef.current) return;
+    await unlocked.revokeDevice(unlocked.deviceId);
+    await boxRef.current.forget().catch(() => {});
+    await revoked();
+  }, [unlocked, revoked]);
+
   const backUpNow = useCallback(() => {
     if (handle.current) runPass(handle.current);
   }, [runPass]);
@@ -345,8 +361,32 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   }, []);
 
   const value = useMemo(
-    () => ({ state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus, boxDrive }),
-    [state, unlocked, pair, retry, backup, backUpNow, banner, refreshStatus, boxDrive],
+    () => ({
+      state,
+      unlocked,
+      pair,
+      retry,
+      backup,
+      backUpNow,
+      banner,
+      refreshStatus,
+      boxDrive,
+      boxInfo,
+      removeThisPhone,
+    }),
+    [
+      state,
+      unlocked,
+      pair,
+      retry,
+      backup,
+      backUpNow,
+      banner,
+      refreshStatus,
+      boxDrive,
+      boxInfo,
+      removeThisPhone,
+    ],
   );
   return <SessionContext.Provider value={value}>{children}</SessionContext.Provider>;
 }

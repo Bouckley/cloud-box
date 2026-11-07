@@ -16,7 +16,7 @@ export function Button({
 }: {
   label: string;
   onPress: () => void;
-  kind?: 'primary' | 'secondary';
+  kind?: 'primary' | 'secondary' | 'ink';
   busy?: boolean;
   busyLabel?: string;
   disabled?: boolean;
@@ -33,8 +33,8 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        kind === 'primary' ? styles.primary : styles.secondary,
-        pressed && (kind === 'primary' ? styles.primaryPressed : styles.secondaryPressed),
+        styles[kind],
+        pressed && styles[`${kind}Pressed`],
         off && styles.off,
       ]}
     >
@@ -42,7 +42,7 @@ export function Button({
         style={[
           styles.label,
           { fontSize: t.body },
-          kind === 'primary' ? styles.primaryLabel : styles.secondaryLabel,
+          kind === 'secondary' ? styles.secondaryLabel : styles.primaryLabel,
         ]}
       >
         {shown}
@@ -66,6 +66,9 @@ const styles = StyleSheet.create({
   primaryPressed: { backgroundColor: color.safeStrong },
   secondary: { backgroundColor: color.surface, borderWidth: 1, borderColor: color.lineStrong },
   secondaryPressed: { backgroundColor: color.surfaceSunk },
+  // Firm and reversible, not red (DESIGN.md: Move to Trash, Remove a device).
+  ink: { backgroundColor: color.ink },
+  inkPressed: { backgroundColor: color.ink3 },
   off: { opacity: 0.55 },
   label: { fontWeight: '700', textAlign: 'center' },
   primaryLabel: { color: color.surface },

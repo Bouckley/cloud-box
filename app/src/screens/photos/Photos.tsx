@@ -21,7 +21,7 @@ import type { BackupState } from '@/backup/runner';
 import { color, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import { PhotoGrid } from '../../ui/PhotoGrid';
-import { AlbumsIcon, SaveIcon } from '../../ui/icons';
+import { AlbumsIcon, SaveIcon, TrashIcon } from '../../ui/icons';
 import { COPY as SAVE } from '../../ui/SaveSheet';
 import { BackupLine, SafetyBanner } from '../../ui/SafetyBanner';
 import { Segmented } from '../../ui/Segmented';
@@ -30,15 +30,17 @@ import { SelectBar, useSelection, type BarAction } from '../../ui/SelectBar';
 export const ADD_TO_ALBUM = 'Add to album';
 export const MOVE_TO_ALBUM = 'Move to album';
 
-/** What the select bar offers: the album action, then Save while the box has a drive. */
+/** What the select bar offers: the album action, Delete, then Save while the box has a drive. */
 export function barActions(
   album: string,
   onAlbum: (items: ItemView[]) => void,
+  onDelete: (items: ItemView[]) => void,
   canSave: boolean,
   onSave: (items: ItemView[]) => void,
 ): BarAction[] {
   const actions: BarAction[] = [
     { label: album, icon: (s) => <AlbumsIcon size={18} stroke={s} />, onPress: onAlbum },
+    { label: 'Delete', icon: (s) => <TrashIcon size={18} stroke={s} />, onPress: onDelete },
   ];
   if (canSave) {
     actions.push({
@@ -64,6 +66,7 @@ export function PhotosView({
   onRefresh,
   onBackup,
   onAddToAlbum,
+  onDelete,
   onSave,
   canSave,
   said,
@@ -81,6 +84,8 @@ export function PhotosView({
   onBackup: () => void;
   /** Opens the album picker for the photos chosen while selecting. */
   onAddToAlbum: (items: ItemView[]) => void;
+  /** Opens the delete sheet for the chosen photos. */
+  onDelete: (items: ItemView[]) => void;
   /** Save (ADR 0013) the photos chosen while selecting. */
   onSave: (items: ItemView[]) => void;
   /** Save shows only while a drive is plugged into the box. */
@@ -153,7 +158,7 @@ export function PhotosView({
         <SelectBar
           items={items}
           selected={selected}
-          actions={barActions(ADD_TO_ALBUM, onAddToAlbum, canSave, onSave)}
+          actions={barActions(ADD_TO_ALBUM, onAddToAlbum, onDelete, canSave, onSave)}
           onDone={stop}
         />
       ) : null}

@@ -3,18 +3,16 @@ import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useMemo, useRef, useState } from 'react';
 import { useAlbumPicker } from '@/albums/useAlbumPicker';
 import { walkItems } from '@/albums/walk';
-import { deletePhoneAssets, phoneAssetNow } from '@/backup/assets';
-import { BackupIndex } from '@/backup/index';
+import { phoneRemoveDeps } from '@/backup/removeDeps';
 import {
   moveToTrash,
   removability,
   removeFromPhone,
   type NotRemovable,
-  type RemoveDeps,
 } from '@/backup/removeFromPhone';
-import { setSharedLibrary, sharedLibrary } from '@/backup/sharedLibrary';
+import { setSharedLibrary } from '@/backup/sharedLibrary';
 import { useSessionSave } from '@/export/useSave';
-import { backupOk, backupPresentNow, useLibrary } from '@/library';
+import { backupOk, useLibrary } from '@/library';
 import { Viewer } from '@/screens/photos/Viewer';
 import { useSession } from '@/session';
 import { DeleteSheet } from '@/ui/DeleteSheet';
@@ -42,14 +40,7 @@ export default function Photo() {
   if (!lib) return <Redirect href="/" />;
   if (!items.some((i) => i.id === id)) return null;
 
-  const deps = async (): Promise<RemoveDeps> => ({
-    library: lib.library,
-    index: await BackupIndex.open(),
-    deleteAssets: deletePhoneAssets,
-    sharedLibrary: await sharedLibrary(),
-    backupPresent: async () => (unlocked ? backupPresentNow(unlocked) : false),
-    phoneAsset: phoneAssetNow,
-  });
+  const deps = () => phoneRemoveDeps(lib.library, unlocked);
 
   const openSheet = async (itemId: string) => {
     const { reason } = await removability([itemId], await deps());

@@ -19,6 +19,7 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     onBackup: jest.fn(),
     onSave: jest.fn(),
     onAddToAlbum: jest.fn(),
+    onDelete: jest.fn(),
     canSave: true,
     said: '',
     refreshing: false,
@@ -114,6 +115,16 @@ describe('PhotosView', () => {
     await fireEvent.press(screen.getByRole('imagebutton'));
     await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
     expect(p.onSave).toHaveBeenCalledWith(items);
+  });
+
+  it('Delete the chosen photos', async () => {
+    const items = [photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-11-03T13:00:00Z')];
+    const p = await show(snap(items));
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    expect(screen.getByRole('button', { name: 'Delete' })).toBeDisabled();
+    for (const tile of screen.getAllByRole('imagebutton')) await fireEvent.press(tile);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(p.onDelete).toHaveBeenCalledWith(items);
   });
 
   it('no drive on the box: Select is there, Save is not', async () => {

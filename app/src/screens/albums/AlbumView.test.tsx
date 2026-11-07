@@ -16,6 +16,7 @@ async function show(scope: Scope, snapshot: LibrarySnapshot | null = library(), 
     onBack: jest.fn(),
     onOpen: jest.fn(),
     onAlbum: jest.fn(),
+    onDelete: jest.fn(),
     onSave: jest.fn(),
     canSave: true,
     said: '',
@@ -89,6 +90,14 @@ describe('AlbumView', () => {
     await fireEvent.press(screen.getAllByRole('imagebutton')[1]!);
     await fireEvent.press(screen.getByRole('button', { name: 'Move to album' }));
     expect(p.onAlbum).toHaveBeenCalledWith([expect.objectContaining({ id: 'g1' })]);
+  });
+
+  it('Delete the chosen photos from an album page', async () => {
+    const p = await show({ kind: 'album', id: 'garden' });
+    await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
+    await fireEvent.press(screen.getAllByRole('imagebutton')[0]!);
+    await fireEvent.press(screen.getByRole('button', { name: 'Delete' }));
+    expect(p.onDelete).toHaveBeenCalledWith([expect.objectContaining({ id: 'g2' })]);
   });
 
   it('in Favourites, the select bar adds to an album', async () => {

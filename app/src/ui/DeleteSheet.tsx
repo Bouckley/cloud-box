@@ -12,10 +12,19 @@ export const COPY = {
   one: 'Delete this photo?',
   many: (n: number) => `Delete ${n.toLocaleString()} photos?`,
   remove: 'Remove from iPhone and iCloud',
-  removeDetail: 'It stays safe on your box.',
+  removeDetail: (n: number, kept = 0) =>
+    (n === 1 ? 'It stays safe on your box.' : 'They stay safe on your box.') +
+    (kept === 0
+      ? ''
+      : kept === 1
+        ? " 1 can't come off this iPhone yet, so it stays."
+        : ` ${kept.toLocaleString()} can't come off this iPhone yet, so they stay.`),
   removing: 'Removing…',
   trash: 'Move to Trash',
-  trashDetail: "It's removed from your box too. You can restore it from Trash for 30 days.",
+  trashDetail: (n: number) =>
+    n === 1
+      ? "It's removed from your box too. You can restore it from Trash for 30 days."
+      : "They're removed from your box too. You can restore them from Trash for 30 days.",
   trashing: 'Moving to Trash…',
   cancel: 'Cancel',
   why: {
@@ -33,6 +42,8 @@ export const COPY = {
 
 export type DeleteSheetProps = {
   count: number;
+  /** Of several, how many can't come off the iPhone yet (the rest can). */
+  kept?: number;
   /** Why removing from the iPhone isn't offered; `ask_shared` asks first; null: offered. */
   reason: NotRemovable | 'ask_shared' | null;
   /** Resolves with a reason when the box's recheck refused: the sheet stays and says why. */
@@ -49,6 +60,7 @@ export type DeleteSheetProps = {
  */
 export function DeleteSheet({
   count,
+  kept = 0,
   reason,
   onRemove,
   onTrash,
@@ -115,7 +127,7 @@ export function DeleteSheet({
             <View style={styles.group}>
               <Choice
                 title={busy === 'remove' ? COPY.removing : COPY.remove}
-                detail={COPY.removeDetail}
+                detail={COPY.removeDetail(count, kept)}
                 note={unavailable}
                 disabled={!!unavailable || busy !== null}
                 onPress={remove}
@@ -123,7 +135,7 @@ export function DeleteSheet({
               <View style={styles.rule} />
               <Choice
                 title={busy === 'trash' ? COPY.trashing : COPY.trash}
-                detail={COPY.trashDetail}
+                detail={COPY.trashDetail(count)}
                 danger
                 disabled={busy !== null}
                 onPress={() => void act('trash', onTrash)}

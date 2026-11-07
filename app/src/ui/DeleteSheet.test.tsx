@@ -31,6 +31,27 @@ describe('DeleteSheet', () => {
     ).toBeOnTheScreen();
     await show({ count: 3 });
     expect(screen.getByRole('header', { name: 'Delete 3 photos?' })).toBeOnTheScreen();
+    expect(screen.getByText('They stay safe on your box.')).toBeOnTheScreen();
+    expect(
+      screen.getByText(
+        "They're removed from your box too. You can restore them from Trash for 30 days.",
+      ),
+    ).toBeOnTheScreen();
+  });
+
+  it('several, some can’t come off yet: says how many stay', async () => {
+    await show({ count: 5, kept: 2 });
+    expect(
+      screen.getByText(
+        "They stay safe on your box. 2 can't come off this iPhone yet, so they stay.",
+      ),
+    ).toBeOnTheScreen();
+    await show({ count: 5, kept: 1 });
+    expect(
+      screen.getByText(
+        "They stay safe on your box. 1 can't come off this iPhone yet, so it stays.",
+      ),
+    ).toBeOnTheScreen();
   });
 
   it('sheet focus starts on Cancel', async () => {

@@ -31,6 +31,7 @@ export default function Backup() {
           .catch(() => setAuto(!on));
       }}
       onFreeUp={() => router.push('/free-up-space')}
+      onBackUpNow={backUpNow}
       onClose={() => router.back()}
     />
   );

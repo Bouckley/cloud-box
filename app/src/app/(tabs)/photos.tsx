@@ -1,6 +1,8 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useState } from 'react';
 import { useAlbumPicker } from '@/albums/useAlbumPicker';
+import { phoneRemoveDeps } from '@/backup/removeDeps';
+import { useDelete } from '@/backup/useDelete';
 import { useBackup } from '@/backup/useBackup';
 import { useSessionSave } from '@/export/useSave';
 import { useLibrary } from '@/library';
@@ -9,13 +11,16 @@ import { useSession } from '@/session';
 
 export default function Photos() {
   const router = useRouter();
-  const { banner, refreshStatus, boxDrive } = useSession();
+  const { banner, refreshStatus, boxDrive, unlocked } = useSession();
   const lib = useLibrary();
   const backup = useBackup();
   const [refreshing, setRefreshing] = useState(false);
   const save = useSessionSave(lib?.library);
   const picker = useAlbumPicker(lib?.library, lib?.thumbs ?? NO_THUMBS);
-  const [last, setLast] = useState<'album' | 'save'>('album');
+  const del = useDelete(() =>
+    lib ? phoneRemoveDeps(lib.library, unlocked) : Promise.reject(new Error('locked')),
+  );
+  const [last, setLast] = useState<'album' | 'save' | 'delete'>('album');
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -48,12 +53,17 @@ export default function Photos() {
           setLast('save');
           save.start(items);
         }}
+        onDelete={(items) => {
+          setLast('delete');
+          void del.start(items);
+        }}
         canSave={boxDrive !== null}
-        said={last === 'album' ? picker.said : save.said}
+        said={last === 'album' ? picker.said : last === 'delete' ? del.said : save.said}
         refreshing={refreshing}
       />
       {save.sheet}
       {picker.sheet}
+      {del.sheet}
     </>
   );
 }

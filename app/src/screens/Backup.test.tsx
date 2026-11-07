@@ -16,6 +16,7 @@ async function show(over: Partial<Parameters<typeof BackupView>[0]> = {}) {
     auto: true as boolean | null,
     onAuto: jest.fn(),
     onFreeUp: jest.fn(),
+    onBackUpNow: jest.fn(),
     onClose: jest.fn(),
     ...over,
   };
@@ -24,6 +25,27 @@ async function show(over: Partial<Parameters<typeof BackupView>[0]> = {}) {
 }
 
 describe('BackupView', () => {
+  it('Back up now uploads what is left, even with automatic backup off', async () => {
+    const p = await show({ auto: false, state: state({ running: false }) });
+    await fireEvent.press(screen.getByRole('button', { name: 'Back up now' }));
+    expect(p.onBackUpNow).toHaveBeenCalled();
+  });
+
+  it('while backing up, the button says so and waits', async () => {
+    await show({ state: state({ running: true }) });
+    expect(screen.getByRole('button', { name: 'Backing up…' })).toBeDisabled();
+  });
+
+  it('nothing left: no Back up now', async () => {
+    await show({ state: state({ done: 120, running: false }) });
+    expect(screen.queryByRole('button', { name: 'Back up now' })).toBeNull();
+  });
+
+  it('not counted yet: Back up now is there', async () => {
+    await show({ state: null });
+    expect(screen.getByRole('button', { name: 'Back up now' })).toBeOnTheScreen();
+  });
+
   it('shows {done} of {total} backed up', async () => {
     await show({ state: state({ done: 1234, total: 5000 }) });
     expect(screen.getByRole('header', { name: 'Backup' })).toBeOnTheScreen();

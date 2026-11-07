@@ -2,6 +2,8 @@ import { scopeParam, type Scope } from '@cloudbox/core';
 import { Redirect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { useAlbumPicker } from '@/albums/useAlbumPicker';
+import { phoneRemoveDeps } from '@/backup/removeDeps';
+import { useDelete } from '@/backup/useDelete';
 import { useSessionSave } from '@/export/useSave';
 import { useLibrary } from '@/library';
 import { AlbumView } from '@/screens/albums/AlbumView';
@@ -16,11 +18,14 @@ export default function Album() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const scope = albumScope(id ?? '');
   const router = useRouter();
-  const { boxDrive } = useSession();
+  const { boxDrive, unlocked } = useSession();
   const lib = useLibrary();
   const picker = useAlbumPicker(lib?.library, lib?.thumbs ?? NO_THUMBS);
   const save = useSessionSave(lib?.library);
-  const [last, setLast] = useState<'album' | 'save'>('album');
+  const del = useDelete(() =>
+    lib ? phoneRemoveDeps(lib.library, unlocked) : Promise.reject(new Error('locked')),
+  );
+  const [last, setLast] = useState<'album' | 'save' | 'delete'>('album');
   if (!lib) return <Redirect href="/" />;
   const from = scope.kind === 'album' ? scope.id : undefined;
   return (
@@ -45,10 +50,15 @@ export default function Album() {
           setLast('save');
           save.start(items);
         }}
+        onDelete={(items) => {
+          setLast('delete');
+          void del.start(items);
+        }}
         canSave={boxDrive !== null}
-        said={last === 'album' ? picker.said : save.said}
+        said={last === 'album' ? picker.said : last === 'delete' ? del.said : save.said}
       />
       {picker.sheet}
+      {del.sheet}
       {save.sheet}
     </>
   );

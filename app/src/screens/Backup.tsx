@@ -3,6 +3,7 @@ import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { BackupState } from '@/backup/runner';
 import { color, radius, space, target, type } from '@/theme/tokens';
 import { ChevronLeftIcon, NoSignalIcon, ShieldCheckIcon } from '../ui/icons';
+import { Button } from '../ui/Button';
 import { Page } from '../ui/Page';
 
 // M3 Copy table, "Backup page". Helper settings joins it with Task 14.
@@ -16,6 +17,8 @@ export const COPY = {
   autoDetail: 'On your home Wi-Fi, mostly at night while charging.',
   autoOff: 'Automatic backup is off. Turn it on to back up new photos.',
   freeUp: 'Free up space',
+  now: 'Back up now',
+  running: 'Backing up…',
 };
 
 /**
@@ -27,6 +30,7 @@ export function BackupView({
   auto,
   onAuto,
   onFreeUp,
+  onBackUpNow,
   onClose,
 }: {
   /** Null until the backup has counted the phone's photos. */
@@ -35,6 +39,8 @@ export function BackupView({
   auto: boolean | null;
   onAuto: (on: boolean) => void;
   onFreeUp: () => void;
+  /** Uploads what's left now, whether or not automatic backup is on. */
+  onBackUpNow: () => void;
   onClose: () => void;
 }) {
   const t = type('full');
@@ -68,6 +74,16 @@ export function BackupView({
           ) : null}
         </View>
       ) : null}
+
+      {allDone ? null : (
+        <Button
+          kind="primary"
+          label={COPY.now}
+          busy={!!state?.running}
+          busyLabel={COPY.running}
+          onPress={onBackUpNow}
+        />
+      )}
 
       <View style={styles.card}>
         <View style={styles.settingRow}>

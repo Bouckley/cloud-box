@@ -84,6 +84,7 @@ export function AlbumView({
   onBack,
   onOpen,
   onAlbum,
+  onDelete,
   onSave,
   canSave,
   said,
@@ -97,6 +98,8 @@ export function AlbumView({
   onOpen: (id: string) => void;
   /** Opens the album picker (Add, or Move inside an album) for the chosen photos. */
   onAlbum: (items: ItemView[]) => void;
+  /** Opens the delete sheet for the chosen photos. */
+  onDelete: (items: ItemView[]) => void;
   onSave: (items: ItemView[]) => void;
   /** Save shows only while a drive is plugged into the box. */
   canSave: boolean;
@@ -208,6 +211,7 @@ export function AlbumView({
           actions={barActions(
             scope.kind === 'album' ? MOVE_TO_ALBUM : ADD_TO_ALBUM,
             onAlbum,
+            onDelete,
             canSave,
             onSave,
           )}

@@ -1,8 +1,7 @@
 import { numberText } from '@cloudbox/core';
 import { Pressable, StyleSheet, Switch, Text, View } from 'react-native';
 import type { BackupState } from '@/backup/runner';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 import { ChevronLeftIcon, NoSignalIcon, ShieldCheckIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { Page } from '../ui/Page';
@@ -20,7 +19,6 @@ export const COPY = {
   freeUp: 'Free up space',
   now: 'Back up now',
   running: 'Backing up…',
-  helper: 'Helper settings',
 };
 
 /**
@@ -33,7 +31,6 @@ export function BackupView({
   onAuto,
   onFreeUp,
   onBackUpNow,
-  onHelper,
   onClose,
 }: {
   /** Null until the backup has counted the phone's photos. */
@@ -44,11 +41,9 @@ export function BackupView({
   onFreeUp: () => void;
   /** Uploads what's left now, whether or not automatic backup is on. */
   onBackUpNow: () => void;
-  /** Opens Helper settings (behind the box password). */
-  onHelper: () => void;
   onClose: () => void;
 }) {
-  const t = useType();
+  const t = type();
   const allDone = !!state && state.done >= state.total;
   const share = state && state.total > 0 ? Math.min(1, state.done / state.total) : 0;
 
@@ -110,10 +105,7 @@ export function BackupView({
         <Text style={[styles.offLine, { fontSize: t.sm }]}>{COPY.autoOff}</Text>
       ) : null}
 
-      {[
-        { label: COPY.freeUp, onPress: onFreeUp },
-        { label: COPY.helper, onPress: onHelper },
-      ].map((l) => (
+      {[{ label: COPY.freeUp, onPress: onFreeUp }].map((l) => (
         <Pressable
           key={l.label}
           accessibilityRole="button"

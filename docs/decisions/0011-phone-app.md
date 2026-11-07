@@ -62,8 +62,8 @@ Several things the web never needed have to be decided.
   return to the foreground, and from `expo-background-task` (iOS chooses
   when; typically overnight while charging). iCloud originals are
   downloaded first. `never` marks a photo moved to Trash from the phone so
-  it is never uploaded again. Automatic backup defaults on in simple mode
-  and off in full mode.
+  it is never uploaded again. Automatic backup is off until chosen (ADR 0014
+  dropped simple mode, which defaulted it on).
 - **Removing from the phone.** Only photos whose item is `replicated` and
   not in an iCloud Shared Library, re-checked against a fresh sync
   immediately before iOS's own delete prompt. Free up space also keeps the
@@ -71,7 +71,7 @@ Several things the web never needed have to be decided.
 - **Accessibility checks.** axe is web-only. Journey 10 is met by
   `eslint-plugin-react-native-a11y`, a test per screen asserting a role, a
   label and a 48 pt target on every control, and a Maestro run of every
-  simple-mode screen at 200% text (Android `font_scale 2.0`, iOS largest
+  screen at 200% text (simple mode dropped, ADR 0014) (Android `font_scale 2.0`, iOS largest
   accessibility size).
 - **E2E driver.** `e2e-phone/run.ts` starts a sim `boxd`, sets up an account
   through core, makes a pairing link for the emulator's view of the host,

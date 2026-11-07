@@ -1,8 +1,7 @@
 import { numberText } from '@cloudbox/core';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, Alert, StyleSheet, Text, View } from 'react-native';
-import { color, radius, space } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, type } from '@/theme/tokens';
 import { Button } from '../ui/Button';
 import { COPY as SHEET } from '../ui/DeleteSheet';
 import { Page } from '../ui/Page';
@@ -56,7 +55,7 @@ export function FreeUpSpaceView({
   onAnswerShared: (uses: boolean) => Promise<void>;
   onClose: () => void;
 }) {
-  const t = useType();
+  const t = type();
   const [shared, setShared] = useState(sharedLibrary);
   const [view, setView] = useState<View_>({ kind: 'checking' });
 

@@ -1,8 +1,7 @@
 import type { ItemView } from '@cloudbox/core';
 import { useCallback, useState, type ReactElement } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 
 /** Which photos are chosen while selecting; null when not selecting. */
 export function useSelection() {
@@ -49,7 +48,7 @@ export function SelectBar({
   /** Ends selecting (Cancel, or after an action). */
   onDone: () => void;
 }) {
-  const t = useType();
+  const t = type();
   const none = selected.size === 0;
   return (
     <View style={styles.bar} accessibilityLabel="Selection">

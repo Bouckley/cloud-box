@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { color, radius, space } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, type } from '@/theme/tokens';
 import { WarningIcon } from './icons';
 
 /**
@@ -9,7 +8,7 @@ import { WarningIcon } from './icons';
  * words. Ink on white, never amber: it is not one of amber's meanings.
  */
 export function Notice({ title, children }: { title: string; children?: ReactNode }) {
-  const t = useType();
+  const t = type();
   return (
     <View style={styles.notice} accessibilityRole="alert">
       <WarningIcon size={20} />

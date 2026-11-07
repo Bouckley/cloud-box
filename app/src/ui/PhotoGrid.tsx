@@ -9,8 +9,7 @@ import {
 import { FlashList } from '@shopify/flash-list';
 import { memo, useEffect, useMemo, useState, type ReactElement } from 'react';
 import { Image, Pressable, StyleSheet, Text, View } from 'react-native';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../thumbs';
 import { CheckIcon, PlayIcon } from './icons';
 
@@ -141,7 +140,7 @@ export function PhotoGrid({
   const cols = columnsFor(grouping, inner);
   const size = Math.floor((inner - GAP * (cols - 1)) / cols);
   const rows = useMemo(() => rowsFor(groups, cols), [groups, cols]);
-  const t = useType();
+  const t = type();
 
   return (
     <FlashList

@@ -72,5 +72,5 @@ and `i2c` groups.
 - [ ] Backup drive copy has run at least once
 - [ ] Recovery key printed and stored somewhere safe (not with the box)
 - [ ] Your phone paired as helper, so you can check status
-- [ ] Simple mode on, text size set to her preference
+- [ ] Automatic backup on, iOS Larger Text set to her preference
 - [ ] Stage 5 thermal check passed in the closed case

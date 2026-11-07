@@ -15,16 +15,15 @@ const store = jest.requireMock('expo-secure-store');
 beforeEach(() => store.mockClear());
 
 describe('autoBackup', () => {
-  it('defaults on in simple mode and off in full mode', async () => {
-    expect(await autoBackup('simple')).toBe(true);
-    expect(await autoBackup('full')).toBe(false);
+  it('is off until chosen', async () => {
+    expect(await autoBackup()).toBe(false);
   });
 
-  it('the phone remembers the choice, whatever the mode', async () => {
+  it('the phone remembers the choice', async () => {
     await setAutoBackup(true);
-    expect(await autoBackup('full')).toBe(true);
+    expect(await autoBackup()).toBe(true);
     await setAutoBackup(false);
-    expect(await autoBackup('simple')).toBe(false);
+    expect(await autoBackup()).toBe(false);
     expect(store.setItemAsync).toHaveBeenLastCalledWith(
       'cloudbox.settings.autoBackup',
       'false',

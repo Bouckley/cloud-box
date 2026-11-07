@@ -18,8 +18,7 @@ import {
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import type { BackupState } from '@/backup/runner';
-import { color, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import { PhotoGrid } from '../../ui/PhotoGrid';
 import { AlbumsIcon, SaveIcon, TrashIcon } from '../../ui/icons';
@@ -99,7 +98,7 @@ export function PhotosView({
   const [grouping, setGrouping] = useState<Grouping>('days');
   const items = useMemo(() => (snapshot ? photoItems(snapshot) : []), [snapshot]);
   const groups = useMemo(() => groupItems(items, grouping, { now }), [items, grouping, now]);
-  const t = useType();
+  const t = type();
   const { selected, start, stop, toggle } = useSelection();
 
   const header = (

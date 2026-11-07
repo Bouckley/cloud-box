@@ -10,7 +10,8 @@ Designs and research live as shared artifacts:
 ## Navigation
 
 Four fixed bottom tabs (Photos, Albums, Files, Box) with the safety banner on
-every main screen. Simple mode shows Photos and Albums only, with larger text.
+every main screen. The phone has no simple mode ([ADR 0014](decisions/0014-no-simple-mode.md));
+larger text comes from iOS's own Larger Text setting.
 
 ## Screens and the milestone that builds them
 
@@ -26,7 +27,7 @@ every main screen. Simple mode shows Photos and Albums only, with larger text.
 | Files + upload sheet, folders, PDF viewer | ✓ | ✓ |
 | Box: status, storage, copies, devices, add a device, change password, lock | ✓ | ✓ |
 | Backup paused state | ✓ | ✓ |
-| Simple mode | | ✓ |
+| Simple mode | | dropped (ADR 0014) |
 | Cleanup assistant | M10 | M10 |
 
 On the web the four tabs become a sidebar above 720 px. Deferred from the web
@@ -45,5 +46,5 @@ pairing code ([ADR 0009](decisions/0009-pairing-code-length.md)).
 | Attention | #E0A33A on #FBF0D9, text #3B2800 |
 | Danger | #B3261E |
 | Text | #16181B, secondary #5C6066 |
-| Font | Inter; body 17 pt (20 pt in simple mode) |
+| Font | Inter; body 17 pt, scaled by iOS Larger Text |
 | Touch target | 48 pt minimum |

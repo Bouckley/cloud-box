@@ -2,7 +2,6 @@ import { Redirect, Tabs } from 'expo-router';
 import type { ReactElement } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSession } from '@/session';
-import { tabsFor, useMode } from '@/settings';
 import { color, space } from '@/theme/tokens';
 import { AlbumsIcon, BoxIcon, PhotosIcon } from '@/ui/icons';
 
@@ -15,11 +14,9 @@ function TabIcon({ focused, icon }: { focused: boolean; icon: (stroke: string) =
   );
 }
 
-// The main screens. Simple mode hides Box (doc 12); Files joins in M4.
+// The main screens. Files is not on the phone (M3 scope S2).
 export default function TabsLayout() {
   const { state } = useSession();
-  const { mode } = useMode();
-  const shown = tabsFor(mode);
   if (state !== 'ready') return <Redirect href="/" />;
   return (
     <Tabs
@@ -62,7 +59,6 @@ export default function TabsLayout() {
         options={{
           title: 'Box',
           tabBarAccessibilityLabel: 'Box',
-          href: shown.includes('box') ? undefined : null,
           tabBarIcon: ({ focused }) => (
             <TabIcon focused={focused} icon={(s) => <BoxIcon size={24} stroke={s} />} />
           ),

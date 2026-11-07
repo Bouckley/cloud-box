@@ -1,8 +1,7 @@
 import { albumName, photoCountText, type AlbumEntry, type AlbumHome } from '@cloudbox/core';
 import { StyleSheet, Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
-import { color, radius, space } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, type } from '@/theme/tokens';
 import type { Thumbs } from '../thumbs';
 import { AlbumCover } from './AlbumCover';
 
@@ -31,7 +30,7 @@ export function MoveSummary({
   fromPhotos: number;
   thumbs: Thumbs;
 }) {
-  const t = useType();
+  const t = type();
   const shown = leaving.length <= SHOWN ? leaving : leaving.slice(0, SHOWN - 1);
   const rest = leaving.slice(shown.length);
   const restCount = rest.reduce((n, h) => n + h.count, 0);

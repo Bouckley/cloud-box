@@ -1,8 +1,7 @@
 import type { ReactNode } from 'react';
 import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, space } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, space, type } from '@/theme/tokens';
 import { BoxIcon } from './icons';
 
 /**
@@ -21,7 +20,7 @@ export function Solo({
   busy?: boolean;
   children?: ReactNode;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <SafeAreaView style={styles.root}>
       <ScrollView

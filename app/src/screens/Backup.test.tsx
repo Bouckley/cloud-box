@@ -17,7 +17,6 @@ async function show(over: Partial<Parameters<typeof BackupView>[0]> = {}) {
     onAuto: jest.fn(),
     onFreeUp: jest.fn(),
     onBackUpNow: jest.fn(),
-    onHelper: jest.fn(),
     onClose: jest.fn(),
     ...over,
   };
@@ -98,24 +97,5 @@ describe('BackupView', () => {
     expect(p.onFreeUp).toHaveBeenCalled();
     await fireEvent.press(screen.getByRole('button', { name: 'Back' }));
     expect(p.onClose).toHaveBeenCalled();
-  });
-});
-
-describe('BackupView helper link', () => {
-  it('Helper settings opens the helper gate', async () => {
-    const onHelper = jest.fn();
-    await render(
-      <BackupView
-        state={state()}
-        auto
-        onAuto={jest.fn()}
-        onFreeUp={jest.fn()}
-        onBackUpNow={jest.fn()}
-        onHelper={onHelper}
-        onClose={jest.fn()}
-      />,
-    );
-    await fireEvent.press(screen.getByRole('button', { name: 'Helper settings' }));
-    expect(onHelper).toHaveBeenCalled();
   });
 });

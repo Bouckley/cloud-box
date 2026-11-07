@@ -67,12 +67,6 @@ export type Unlocked = {
   /** The decrypted index; roots exist and the first sync is done. */
   library: Library;
   changePassword(p: string): Promise<void>;
-  /**
-   * Whether this is the account's password now: it unwraps the master key
-   * from /v1/account (as unlock does), so nothing new is sent. The helper
-   * settings gate on the phone uses it.
-   */
-  checkPassword(p: string): Promise<boolean>;
   devices(): Promise<DeviceView[]>;
   renameDevice(id: string, name: string): Promise<void>;
   revokeDevice(id: string): Promise<void>;
@@ -549,24 +543,6 @@ export class Box {
             body: { kdf: { salt: b64(salt), ...kdf }, masterKeyByPassword: b64(wrapped) },
           }),
         );
-      },
-      async checkPassword(p) {
-        open();
-        if (!p) return false;
-        const account = must(await api.GET('/v1/account'));
-        checkKdf(kdfOf(account));
-        const kek = await platform.deriveKek(p, fromB64(account.kdf.salt), kdfOf(account));
-        try {
-          unwrapKey(kek, fromB64(account.masterKeyByPassword), ad.masterKeyByPassword(userId)).fill(
-            0,
-          );
-          return true;
-        } catch (e) {
-          if (e instanceof CryptoError) return false;
-          throw e;
-        } finally {
-          kek.fill(0);
-        }
       },
       async devices() {
         open();

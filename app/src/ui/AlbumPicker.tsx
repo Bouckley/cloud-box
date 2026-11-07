@@ -19,8 +19,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../thumbs';
 import { AlbumCover } from './AlbumCover';
 import { Button } from './Button';
@@ -49,7 +48,7 @@ function Row({
   onPress: () => void;
   rowRef?: React.Ref<Focusable>;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <Pressable
       ref={rowRef}
@@ -111,7 +110,7 @@ export function AlbumPicker({
   onAdd: (target: AlbumTarget) => Promise<void>;
   onClose: () => void;
 }) {
-  const t = useType();
+  const t = type();
   const { height } = useWindowDimensions();
   const moveOut = from !== undefined;
   const choosable = albums.filter((a) => a.album.id !== from);

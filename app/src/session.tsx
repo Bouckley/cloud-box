@@ -129,8 +129,7 @@ export function phoneDeps(): SessionDeps {
       const { makeRunner } = await import('./backup/background');
       return makeRunner(u, box, forget);
     },
-    // Simple mode (Task 13) will pass its mode; until then the phone is in full mode.
-    autoBackup: () => autoBackup('full'),
+    autoBackup: () => autoBackup(),
   };
   return deps;
 }

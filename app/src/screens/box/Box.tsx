@@ -16,8 +16,7 @@ import {
 import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Switch, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 import { Button } from '../../ui/Button';
 import { Field } from '../../ui/Field';
 import { FormSheet } from '../../ui/FormSheet';
@@ -71,8 +70,6 @@ export const COPY = {
   settings: 'Settings',
   auto: 'Back up automatically',
   autoDetail: 'On your home Wi-Fi, mostly at night while charging.',
-  simple: 'Simple mode',
-  simpleDetail: 'Photos and Albums only, with larger text.',
 };
 
 const SWATCH: Record<StorageSegment['key'], string> = {
@@ -103,7 +100,6 @@ export type BoxViewProps = {
   onRevoke: (d: DeviceView) => Promise<void>;
   onChangePassword: (password: string) => Promise<void>;
   onAuto: (on: boolean) => void;
-  onSimpleMode: () => void;
 };
 
 const shown = (d: DeviceView) => d.name ?? COPY.unnamed;
@@ -117,7 +113,7 @@ function Section({
   children: ReactNode;
   testID?: string;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <View style={styles.section} testID={testID}>
       <Text accessibilityRole="header" style={[styles.heading, { fontSize: t.lg }]}>
@@ -129,7 +125,7 @@ function Section({
 }
 
 function Waiting({ children }: { children: string }) {
-  const t = useType();
+  const t = type();
   return (
     <Text accessibilityLiveRegion="polite" style={[styles.secondary, { fontSize: t.body }]}>
       {children}
@@ -144,7 +140,7 @@ function Storage({
   drive: { sizeBytes: number; freeBytes: number } | null;
   snapshot: LibrarySnapshot | null;
 }) {
-  const t = useType();
+  const t = type();
   const parts = useMemo(
     () => (snapshot ? storageParts(snapshot) : { photos: 0, videos: 0, files: 0 }),
     [snapshot],
@@ -187,7 +183,7 @@ function Storage({
 }
 
 function Copies({ rows }: { rows: CopyRow[] | null }) {
-  const t = useType();
+  const t = type();
   if (!rows) return <Waiting>{COPY.checking}</Waiting>;
   return rows.map((r, i) => (
     <View key={r.label} style={[styles.row, i > 0 && styles.ruled]} accessible>
@@ -214,7 +210,7 @@ function Devices({
   onRename,
   onRevoke,
 }: Pick<BoxViewProps, 'devices' | 'now' | 'onRename' | 'onRevoke'>) {
-  const t = useType();
+  const t = type();
   const [renaming, setRenaming] = useState<DeviceView | null>(null);
   const [revoking, setRevoking] = useState<DeviceView | null>(null);
   if (!devices) return <Waiting>{COPY.loadingDevices}</Waiting>;
@@ -286,7 +282,7 @@ function SmallButton({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <Pressable
       accessibilityRole="button"
@@ -405,7 +401,7 @@ function PasswordSheet({
 }
 
 function AddDevice({ pairing, onAddDevice }: Pick<BoxViewProps, 'pairing' | 'onAddDevice'>) {
-  const t = useType();
+  const t = type();
   const [busy, setBusy] = useState(false);
   const make = async () => {
     setBusy(true);
@@ -457,7 +453,7 @@ function SettingRow({
   disabled?: boolean;
   onChange: (on: boolean) => void;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <View style={styles.setting}>
       <View style={styles.deviceWords}>
@@ -482,7 +478,7 @@ function SettingRow({
  * screen. Revoking this iPhone forgets its keys (the route does that).
  */
 export function BoxView(p: BoxViewProps) {
-  const t = useType();
+  const t = type();
   const [changing, setChanging] = useState(false);
   const status = p.banner.kind === 'status' ? p.banner.status : null;
   const main = status?.drives.find((d) => d.role === 'main') ?? null;
@@ -532,13 +528,6 @@ export function BoxView(p: BoxViewProps) {
             value={p.auto === true}
             disabled={p.auto === null}
             onChange={p.onAuto}
-          />
-          <View style={styles.ruled} />
-          <SettingRow
-            title={COPY.simple}
-            detail={COPY.simpleDetail}
-            value={false}
-            onChange={(on) => on && p.onSimpleMode()}
           />
         </Section>
       </ScrollView>

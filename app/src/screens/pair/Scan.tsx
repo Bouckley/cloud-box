@@ -4,8 +4,7 @@ import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, type } from '@/theme/tokens';
 import { Button } from '../../ui/Button';
 import { FieldError } from '../../ui/Field';
 import { Notice } from '../../ui/Notice';
@@ -89,7 +88,7 @@ export function ScanScreen() {
   const [permission, request] = useCameraPermissions();
   const [problem, setProblem] = useState<string | null>(null);
   const done = useRef(false);
-  const t = useType();
+  const t = type();
 
   const canAsk = permission !== null && !permission.granted && permission.canAskAgain;
   useEffect(() => {

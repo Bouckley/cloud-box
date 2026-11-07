@@ -31,7 +31,7 @@ Nothing moves to the next stage until its gate passes.
 7. Fill the main drive: uploads stop with a plain-language message; nothing is lost.
 8. Forgot password: recover with the recovery key.
 9. Revoke a lost phone; it can no longer sync.
-10. Simple mode: every screen passes axe and works at 200% text size.
+10. Every screen passes axe (web) or the per-screen a11y test (phone) and works at the largest text size. (Was "Simple mode"; ADR 0014.)
 
 ## Gates
 

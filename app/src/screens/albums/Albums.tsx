@@ -12,8 +12,7 @@ import type { ReactElement } from 'react';
 import { useMemo } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import { AlbumCover } from '../../ui/AlbumCover';
 import { AlbumsIcon, ChevronRightIcon, HeartIcon, TrashIcon, VideoIcon } from '../../ui/icons';
@@ -44,7 +43,7 @@ function AlbumCard({
   thumbs: Thumbs;
   onPress: () => void;
 }) {
-  const t = useType();
+  const t = type();
   const name = albumName(entry.album);
   const count = photoCountText(entry.count);
   return (
@@ -77,7 +76,7 @@ function MoreRow({
   accessibilityLabel?: string;
   onPress: () => void;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <Pressable
       accessibilityRole="button"
@@ -116,7 +115,7 @@ export function AlbumsView({
   onBackup: () => void;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const t = useType();
+  const t = type();
   const albums = useMemo(() => (snapshot ? albumList(snapshot) : []), [snapshot]);
   const photoCount = useMemo(() => (snapshot ? photoItems(snapshot).length : 0), [snapshot]);
   let trashed = 0;

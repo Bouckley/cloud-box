@@ -69,7 +69,6 @@ async function show(over: Partial<BoxViewProps> = {}) {
     onRevoke: jest.fn(async () => {}),
     onChangePassword: jest.fn(async () => {}),
     onAuto: jest.fn(),
-    onSimpleMode: jest.fn(),
     ...over,
   };
   await render(<BoxView {...props} />);
@@ -204,7 +203,7 @@ describe('BoxView', () => {
     expect(p.onChangePassword).toHaveBeenCalledWith('long enough now');
   });
 
-  it('settings: Back up automatically and Simple mode', async () => {
+  it('settings: Back up automatically', async () => {
     const p = await show();
     await fireEvent(
       screen.getByRole('switch', { name: 'Back up automatically' }),
@@ -212,9 +211,7 @@ describe('BoxView', () => {
       false,
     );
     expect(p.onAuto).toHaveBeenCalledWith(false);
-    expect(screen.getByText('Photos and Albums only, with larger text.')).toBeOnTheScreen();
-    await fireEvent(screen.getByRole('switch', { name: 'Simple mode' }), 'valueChange', true);
-    expect(p.onSimpleMode).toHaveBeenCalled();
+    expect(screen.queryByRole('switch', { name: 'Simple mode' })).toBeNull();
   });
 
   it('says what just happened', async () => {

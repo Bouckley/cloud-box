@@ -5,7 +5,6 @@ import { autoBackup, setAutoBackup } from '@/backup/autoBackup';
 import { useLibrary } from '@/library';
 import { BoxView, type Pairing } from '@/screens/box/Box';
 import { useSession } from '@/session';
-import { useMode } from '@/settings';
 
 const SAID = {
   password: 'Password changed.',
@@ -16,7 +15,6 @@ const SAID = {
 export default function Box() {
   const router = useRouter();
   const { unlocked, banner, boxInfo, removeThisPhone, backUpNow } = useSession();
-  const { setMode } = useMode();
   const lib = useLibrary();
   const [devices, setDevices] = useState<DeviceView[] | null>(null);
   const [pairing, setPairing] = useState<Pairing | null>(null);
@@ -29,7 +27,7 @@ export default function Box() {
 
   useEffect(() => {
     void load().catch(() => {});
-    void autoBackup('full')
+    void autoBackup()
       .then(setAuto)
       .catch(() => setAuto(false));
   }, [load]);
@@ -80,9 +78,6 @@ export default function Box() {
             if (on) backUpNow();
           })
           .catch(() => setAuto(!on));
-      }}
-      onSimpleMode={() => {
-        void setMode('simple').then(() => router.replace('/photos'));
       }}
     />
   );

@@ -1,5 +1,5 @@
-// Simple mode, screen by screen (M3 Task 15, doc 08 #10): every control
-// has a role and a name and is at least 48 pt, and body text is 20 pt.
+// Screen by screen (M3 Task 15): every control has a role and a name and
+// is at least 48 pt (WCAG 2.2 AA, doc 12).
 import { fireEvent, render, screen, type RenderResult } from '@testing-library/react-native';
 import type { ReactElement } from 'react';
 import { StyleSheet } from 'react-native';
@@ -7,13 +7,10 @@ import { library } from '../../test/albums';
 import { photo } from '../../test/photos';
 import { BackupView } from '../screens/Backup';
 import { FreeUpSpaceView } from '../screens/FreeUpSpace';
-import { HelperView } from '../screens/Helper';
 import { AlbumsView } from '../screens/albums/Albums';
 import { AlbumView } from '../screens/albums/AlbumView';
 import { PhotosView } from '../screens/photos/Photos';
 import { Viewer } from '../screens/photos/Viewer';
-import { tabsFor } from '../settings';
-import { ModeContext } from '../theme/mode';
 import type { Thumbs } from '../thumbs';
 import { DeleteSheet } from './DeleteSheet';
 
@@ -23,11 +20,6 @@ const thumbs: Thumbs = { get: async () => null, peek: () => undefined, size: () 
 const NOW = new Date('2026-11-03T15:00:00Z');
 const noop = () => {};
 const later = async () => {};
-
-const simple = (ui: ReactElement) =>
-  render(
-    <ModeContext.Provider value={{ mode: 'simple', setMode: later }}>{ui}</ModeContext.Provider>,
-  );
 
 const SCREENS: Record<string, () => ReactElement> = {
   Photos: () => (
@@ -106,7 +98,6 @@ const SCREENS: Record<string, () => ReactElement> = {
       onAuto={noop}
       onFreeUp={noop}
       onBackUpNow={noop}
-      onHelper={noop}
       onClose={noop}
     />
   ),
@@ -118,9 +109,6 @@ const SCREENS: Record<string, () => ReactElement> = {
       onAnswerShared={later}
       onClose={noop}
     />
-  ),
-  'Helper settings gate': () => (
-    <HelperView mode="simple" checkPassword={async () => false} onMode={later} onClose={noop} />
   ),
 };
 
@@ -156,9 +144,9 @@ function tallEnough(n: TestInstance) {
   );
 }
 
-describe('simple mode', () => {
+describe('every screen', () => {
   it.each(Object.keys(SCREENS))('%s: every control has a role, a name and 48 pt', async (name) => {
-    const { container } = await simple(SCREENS[name]!());
+    const { container } = await render(SCREENS[name]!());
     const found = controls(container);
     expect(found.length).toBeGreaterThan(0);
     for (const n of found) {
@@ -172,19 +160,9 @@ describe('simple mode', () => {
     }
   });
 
-  it('body text is 20 pt', async () => {
-    await simple(SCREENS.Backup!());
-    expect(screen.getByText('Back up automatically')).toHaveStyle({ fontSize: 20 });
-    expect(screen.getByRole('header', { name: 'Backup' })).toHaveStyle({ fontSize: 32 });
-  });
-
-  it('simple mode shows only Photos and Albums', () => {
-    expect(tabsFor('simple')).toEqual(['photos', 'albums']);
-  });
-
   it('the banner opens Backup', async () => {
     const onBackup = jest.fn();
-    await simple(
+    await render(
       <AlbumsView
         snapshot={library()}
         banner={{ kind: 'checking' }}

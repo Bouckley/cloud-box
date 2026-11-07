@@ -1,6 +1,5 @@
 import { Pressable, StyleSheet, Text } from 'react-native';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 
 /**
  * The pill button (DESIGN.md Buttons): at least 48 pt, full row width on a
@@ -24,7 +23,7 @@ export function Button({
 }) {
   const off = !!disabled || !!busy;
   const shown = busy && busyLabel ? busyLabel : label;
-  const t = useType();
+  const t = type();
   return (
     <Pressable
       accessibilityRole="button"

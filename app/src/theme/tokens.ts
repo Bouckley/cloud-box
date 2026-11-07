@@ -41,18 +41,11 @@ export const radius = { xs: 6, sm: 10, md: 14, lg: 18, pill: 999 } as const;
 /** Every control is at least this tall and wide (WCAG 2.2 AA, doc 12). */
 export const target = 48;
 
-export type Mode = 'simple' | 'full';
+const TYPE = { xs: 13, sm: 15, body: 17, lg: 19, xl: 22 } as const;
 
-/** Type sizes in points. Simple mode (doc 12) sets body at 20 instead of 17. */
-export function type(mode: Mode) {
-  const simple = mode === 'simple';
-  return {
-    xs: simple ? 15 : 13,
-    sm: simple ? 17 : 15,
-    body: simple ? 20 : 17,
-    lg: simple ? 22 : 19,
-    xl: simple ? 26 : 22,
-  } as const;
+/** Type sizes in points (doc 12); iOS Larger Text scales them further. */
+export function type() {
+  return TYPE;
 }
 
 export const tokens = { color, space, radius, target, type } as const;

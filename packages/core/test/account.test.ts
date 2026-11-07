@@ -490,16 +490,6 @@ describe('accounts on a real box', () => {
     expect((await reset.devices()).filter((d) => d.revokedAt === null)).toHaveLength(1);
   });
 
-  it('checkPassword is true only for the current password', async () => {
-    const { me } = await setUp();
-    expect(await me.checkPassword(PASSWORD)).toBe(true);
-    expect(await me.checkPassword('not the password at all')).toBe(false);
-    expect(await me.checkPassword('')).toBe(false);
-    await me.changePassword('a brand new password');
-    expect(await me.checkPassword(PASSWORD)).toBe(false);
-    expect(await me.checkPassword('a brand new password')).toBe(true);
-  });
-
   it('session expiry retries a request with a body', async () => {
     const { me } = await setUp();
     await box.advanceClock(61 * 60);

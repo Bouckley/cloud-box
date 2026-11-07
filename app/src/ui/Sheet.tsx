@@ -2,8 +2,7 @@ import type React from 'react';
 import { useEffect, useRef, type ReactNode } from 'react';
 import { AccessibilityInfo, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { color, radius, space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { color, radius, space, target, type } from '@/theme/tokens';
 
 /** One choice in a sheet: its name, then one line on what it does. */
 export function Choice({
@@ -22,7 +21,7 @@ export function Choice({
   disabled?: boolean;
   onPress: () => void;
 }) {
-  const t = useType();
+  const t = type();
   return (
     <Pressable
       accessibilityRole="button"
@@ -75,7 +74,7 @@ export function Sheet({
   onClose: () => void;
   children: ReactNode;
 }) {
-  const t = useType();
+  const t = type();
   const ref = useRef<React.ComponentRef<typeof Pressable>>(null);
   useEffect(() => {
     if (ref.current) AccessibilityInfo.sendAccessibilityEvent(ref.current, 'focus');

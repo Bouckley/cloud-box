@@ -10,8 +10,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { space, target } from '@/theme/tokens';
-import { useType } from '@/theme/mode';
+import { space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import {
   AlbumsIcon,
@@ -129,7 +128,7 @@ export function Viewer({
   const [index, setIndex] = useState(start);
   const item = items[Math.min(index, items.length - 1)];
   const [favourites, setFavourites] = useState<Record<string, boolean>>({});
-  const t = useType();
+  const t = type();
 
   const onViewable = useMemo(
     () =>

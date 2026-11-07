@@ -20,10 +20,15 @@ jest.mock('expo-camera', () => {
     CameraView: (p: {
       onBarcodeScanned?: (r: { data: string }) => void;
       barcodeScannerSettings?: { barcodeTypes: string[] };
+      style?: object;
     }) => {
       mockOnScan = p.onBarcodeScanned;
       return (
-        <View testID="camera" accessibilityHint={p.barcodeScannerSettings?.barcodeTypes.join()} />
+        <View
+          testID="camera"
+          style={p.style}
+          accessibilityHint={p.barcodeScannerSettings?.barcodeTypes.join()}
+        />
       );
     },
   };
@@ -53,6 +58,24 @@ describe('ScanScreen', () => {
     expect(screen.getByTestId('camera').props.accessibilityHint).toBe('qr');
     expect(screen.getByText('Point the camera at the code on your computer.')).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: 'Back' })).toHaveStyle({ minHeight: 48 });
+  });
+
+  it('the camera fills the screen, with four corners to line the code up in', async () => {
+    await render(<ScanScreen />);
+    expect(screen.getByTestId('camera')).toHaveStyle({
+      position: 'absolute',
+      top: 0,
+      right: 0,
+      bottom: 0,
+      left: 0,
+    });
+    const hidden = { includeHiddenElements: true };
+    const guide = screen.getByTestId('viewfinder', hidden);
+    expect(guide.props.style).toEqual(
+      expect.objectContaining({ width: expect.any(Number), height: expect.any(Number) }),
+    );
+    expect(guide.props.style.width).toBe(guide.props.style.height);
+    expect(screen.getAllByTestId(/^corner-/, hidden)).toHaveLength(4);
   });
 
   it('a pair link goes on to the password, once', async () => {

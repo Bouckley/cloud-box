@@ -2,7 +2,7 @@ import { parsePairLink } from '@cloudbox/core';
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, Text, View } from 'react-native';
+import { Linking, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { color, radius, space, type } from '@/theme/tokens';
 import { Button } from '../../ui/Button';
@@ -19,8 +19,68 @@ export const COPY = {
   back: 'Back',
 };
 
+const CORNER = 36;
+const STROKE = 4;
+const CORNERS = [
+  {
+    key: 'tl',
+    top: 0,
+    left: 0,
+    borderTopWidth: STROKE,
+    borderLeftWidth: STROKE,
+    borderTopLeftRadius: 14,
+  },
+  {
+    key: 'tr',
+    top: 0,
+    right: 0,
+    borderTopWidth: STROKE,
+    borderRightWidth: STROKE,
+    borderTopRightRadius: 14,
+  },
+  {
+    key: 'bl',
+    bottom: 0,
+    left: 0,
+    borderBottomWidth: STROKE,
+    borderLeftWidth: STROKE,
+    borderBottomLeftRadius: 14,
+  },
+  {
+    key: 'br',
+    bottom: 0,
+    right: 0,
+    borderBottomWidth: STROKE,
+    borderRightWidth: STROKE,
+    borderBottomRightRadius: 14,
+  },
+] as const;
+
 /**
- * The camera, scanning QR codes only. The first pair link goes on to the
+ * Where to line the code up: four white corners of a square in the middle
+ * of the camera. For the eye only; the camera reads a code anywhere in view.
+ */
+function Viewfinder() {
+  const { width, height } = useWindowDimensions();
+  const side = Math.min(280, Math.round(Math.min(width, height) * 0.7));
+  return (
+    <View
+      style={styles.centre}
+      pointerEvents="none"
+      accessibilityElementsHidden
+      importantForAccessibility="no-hide-descendants"
+    >
+      <View testID="viewfinder" style={{ width: side, height: side }}>
+        {CORNERS.map(({ key, ...edge }) => (
+          <View key={key} testID={`corner-${key}`} style={[styles.corner, edge]} />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The camera, filling the screen and scanning QR codes only. The first pair link goes on to the
  * password; any other code says what's wrong and scanning carries on.
  */
 export function ScanScreen() {
@@ -50,24 +110,34 @@ export function ScanScreen() {
 
   const refused = permission !== null && !permission.granted && !permission.canAskAgain;
 
+  if (permission?.granted) {
+    return (
+      <View style={styles.camera}>
+        <CameraView
+          style={StyleSheet.absoluteFill}
+          facing="back"
+          barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+          onBarcodeScanned={onScan}
+          accessibilityLabel="Camera"
+        />
+        <Viewfinder />
+        <SafeAreaView edges={['bottom']} style={styles.panel}>
+          <Text style={[styles.overHint, { fontSize: t.body }]}>{COPY.hint}</Text>
+          {problem ? (
+            <View style={styles.problem}>
+              <FieldError>{problem}</FieldError>
+            </View>
+          ) : null}
+          <Button label={COPY.back} onPress={() => router.back()} />
+        </SafeAreaView>
+      </View>
+    );
+  }
+
   return (
     <SafeAreaView style={styles.root}>
       <View style={styles.body}>
-        {permission?.granted ? (
-          <>
-            <View style={styles.frame}>
-              <CameraView
-                style={StyleSheet.absoluteFill}
-                facing="back"
-                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-                onBarcodeScanned={onScan}
-                accessibilityLabel="Camera"
-              />
-            </View>
-            <Text style={[styles.hint, { fontSize: t.body }]}>{COPY.hint}</Text>
-            {problem ? <FieldError>{problem}</FieldError> : null}
-          </>
-        ) : refused ? (
+        {refused ? (
           <>
             <Notice title={COPY.noCamera}>{COPY.noCameraNext}</Notice>
             <Button
@@ -86,12 +156,33 @@ export function ScanScreen() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: color.ground },
   body: { flex: 1, padding: space[4], gap: space[5] },
-  frame: {
-    width: '100%',
-    aspectRatio: 1,
-    borderRadius: radius.lg,
-    overflow: 'hidden',
-    backgroundColor: color.ink,
+  camera: { flex: 1, backgroundColor: '#000000' },
+  centre: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  hint: { color: color.ink, lineHeight: 26 },
+  corner: {
+    position: 'absolute',
+    width: CORNER,
+    height: CORNER,
+    borderColor: '#FFFFFF',
+  },
+  // Dark enough behind the words to read them over any scene (AA on white text).
+  panel: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    paddingHorizontal: space[4],
+    paddingTop: space[4],
+    gap: space[3],
+    backgroundColor: 'rgba(22, 24, 27, 0.72)',
+  },
+  overHint: { color: '#FFFFFF', lineHeight: 26, textAlign: 'center', fontWeight: '600' },
+  problem: { backgroundColor: color.surface, borderRadius: radius.md, padding: space[3] },
 });

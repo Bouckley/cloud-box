@@ -4,6 +4,9 @@ import type { ReactNode } from 'react';
 import { AppState, type AppStateStatus } from 'react-native';
 import { SessionProvider, useSession, type BoxRecord, type SessionDeps } from './session';
 
+const mockForgetPlaces = jest.fn();
+jest.mock('./places/placeName', () => ({ resetPlaceNames: () => mockForgetPlaces() }));
+
 const LINK: PairLink = {
   v: 1,
   addresses: ['192.168.1.20:8443', 'cloudbox.local:8443'],
@@ -109,6 +112,18 @@ describe('session', () => {
     expect(saved()).toBeUndefined();
     expect(result.current.state).toBe('revoked');
     expect(result.current.unlocked).toBeNull();
+  });
+
+  it('losing the keys forgets the place names looked up (decrypted data)', async () => {
+    const box = fakeBox({
+      resume: jest.fn(async () => ({ ...UNLOCKED, revokeDevice: async () => {} })),
+    });
+    const { d } = deps(box, SAVED);
+    const { result } = await start(d);
+    await waitFor(() => expect(result.current.state).toBe('ready'));
+    mockForgetPlaces.mockClear();
+    await act(async () => result.current.removeThisPhone());
+    expect(mockForgetPlaces).toHaveBeenCalled();
   });
 
   it('revoking this phone fails: it stays paired', async () => {
@@ -274,7 +289,7 @@ describe('session', () => {
   });
 
   describe('backup', () => {
-    type RunOpts = { signal?: AbortSignal; only?: string[] };
+    type RunOpts = { signal?: AbortSignal; files?: unknown[] };
     function backupDeps(on: boolean, run: (o: RunOpts) => Promise<unknown>) {
       const box = fakeBox();
       const { d, saved } = deps(box, SAVED);
@@ -345,16 +360,20 @@ describe('session', () => {
       expect(t.handle.run).toHaveBeenCalledTimes(1);
     });
 
-    it('uploading chosen photos runs a pass of just those, and says how it went', async () => {
+    it('uploading picked photos runs a pass of just those, and says how it went', async () => {
       const t = backupDeps(false, async () => ({ uploaded: 2, skipped: 0, failed: 0 }));
       const { result } = await start(t.d);
       await waitFor(() => expect(result.current.backup).toBe(t.handle));
+      const files = ['P1', 'P2'].map((name) => ({
+        file: { name } as never,
+        cleanup: async () => {},
+      }));
       let r: unknown;
       await act(async () => {
-        r = await result.current.uploadChosen(['A1', 'A2']);
+        r = await result.current.uploadPicked(files);
       });
       expect(t.handle.run).toHaveBeenCalledWith(
-        expect.objectContaining({ only: ['A1', 'A2'], signal: expect.any(AbortSignal) }),
+        expect.objectContaining({ files, signal: expect.any(AbortSignal) }),
       );
       expect(r).toMatchObject({ uploaded: 2 });
     });

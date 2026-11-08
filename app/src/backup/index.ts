@@ -122,14 +122,6 @@ export class BackupIndex {
     );
   }
 
-  /** The person chose a photo they had trashed from the phone: back it up again. */
-  async unmarkNever(assetId: string): Promise<void> {
-    await this.db.runAsync(
-      `UPDATE assets SET state = 'pending' WHERE asset_id = ? AND state = 'never'`,
-      assetId,
-    );
-  }
-
   /** Photos to back up (all but `never`), and how many are uploaded or waiting. */
   async counts(): Promise<{ total: number; uploaded: number; pending: number }> {
     const c = await this.db.getFirstAsync<{ uploaded: number | null; pending: number | null }>(

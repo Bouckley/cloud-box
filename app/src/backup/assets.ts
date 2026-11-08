@@ -1,4 +1,4 @@
-import type { SourceFile } from '@cloudbox/core';
+import type { Place, SourceFile } from '@cloudbox/core';
 import { File, Paths } from 'expo-file-system';
 import {
   Asset,
@@ -31,6 +31,8 @@ export type PhoneSourceFile = SourceFile & {
   width: number | null;
   height: number | null;
   durationMs: number | null;
+  /** Where it was taken, when Photos knows (ItemMeta.place). */
+  place?: Place | null;
 };
 
 export type OpenedAsset = {
@@ -98,7 +100,7 @@ const MIME: Record<string, string> = {
   m4v: 'video/x-m4v',
 };
 
-const extension = (uri: string) => {
+export const extension = (uri: string) => {
   const name = uri.slice(uri.lastIndexOf('/') + 1);
   const dot = name.lastIndexOf('.');
   return dot < 0 ? '' : name.slice(dot + 1);
@@ -115,30 +117,23 @@ function nameFor(filename: string, uri: string): string {
 // The app's own container (Library/Caches → its root): temp copies made for
 // us live here. A file anywhere else, such as one in the Photos library,
 // is never deleted.
-function ownTemp(uri: string): boolean {
+export function ownTemp(uri: string): boolean {
   const root = Paths.cache.uri.replace(/Library\/Caches\/?$/, '');
   return uri.startsWith(`${root}tmp/`) || uri.startsWith(Paths.cache.uri);
 }
 
-function sourceFile(
+/** A file on the phone to upload, read in slices as core asks. */
+export function fileAt(
   uri: string,
-  name: string,
-  a: PhoneAsset,
-  mediaType: 'photo' | 'video',
+  o: Omit<PhoneSourceFile, 'uri' | 'size' | 'type' | 'slice'> & { type?: string | null },
 ): PhoneSourceFile {
   const f = new File(uri);
   const size = f.size;
   return {
-    name,
-    type: MIME[extension(uri).toLowerCase()] ?? 'application/octet-stream',
+    ...o,
+    type: MIME[extension(uri).toLowerCase()] ?? o.type ?? 'application/octet-stream',
     size,
-    lastModified: a.modificationTime,
     uri,
-    mediaType,
-    takenAt: a.creationTime > 0 ? a.creationTime : null,
-    width: mediaType === a.mediaType ? a.width : null,
-    height: mediaType === a.mediaType ? a.height : null,
-    durationMs: mediaType === a.mediaType ? a.durationMs : null,
     async slice(start, end) {
       const h = f.open();
       try {
@@ -149,6 +144,35 @@ function sourceFile(
       }
     },
   };
+}
+
+function sourceFile(
+  uri: string,
+  name: string,
+  a: PhoneAsset,
+  mediaType: 'photo' | 'video',
+  place: Place | null,
+): PhoneSourceFile {
+  return fileAt(uri, {
+    name,
+    place,
+    lastModified: a.modificationTime,
+    mediaType,
+    takenAt: a.creationTime > 0 ? a.creationTime : null,
+    width: mediaType === a.mediaType ? a.width : null,
+    height: mediaType === a.mediaType ? a.height : null,
+    durationMs: mediaType === a.mediaType ? a.durationMs : null,
+  });
+}
+
+/** Where Photos says it was taken; null when unknown or not allowed. */
+async function placeOf(asset: Asset): Promise<Place | null> {
+  try {
+    const l = await asset.getLocation();
+    return l ? { lat: l.latitude, lon: l.longitude } : null;
+  } catch {
+    return null;
+  }
 }
 
 /**
@@ -173,13 +197,14 @@ export async function openAsset(a: PhoneAsset): Promise<OpenedAsset> {
     const uri = await asset.getUri({ version: AssetUriVersion.CURRENT });
     if (ownTemp(uri)) temps.push(uri);
     const filename = await asset.getFilename();
-    const file = sourceFile(uri, nameFor(filename, uri), a, a.mediaType);
+    const place = await placeOf(asset);
+    const file = sourceFile(uri, nameFor(filename, uri), a, a.mediaType, place);
     let live: PhoneSourceFile | undefined;
     if (a.isLivePhoto) {
       const v = await asset.getLivePhotoVideoUri();
       if (v) {
         if (ownTemp(v)) temps.push(v);
-        live = sourceFile(v, nameFor(filename, v), a, 'video');
+        live = sourceFile(v, nameFor(filename, v), a, 'video', place);
       }
     }
     return { file, ...(live ? { live } : {}), cleanup };

@@ -87,4 +87,10 @@ export class Directory {
   delete() {
     for (const k of [...mockFiles.keys()]) if (k.startsWith(this.uri)) mockFiles.delete(k);
   }
+  /** Files directly inside (no subdirectories in this mock). */
+  list() {
+    return [...mockFiles.keys()]
+      .filter((k) => k.startsWith(this.uri) && !k.slice(this.uri.length).includes('/'))
+      .map((k) => new File(k));
+  }
 }

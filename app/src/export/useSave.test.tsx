@@ -22,6 +22,7 @@ function Harness({ d }: { d: SaveDeps }) {
     <>
       <Text onPress={() => save.start(items)}>start</Text>
       <Text testID="said">{save.said}</Text>
+      <Text testID="phase">{String(save.phase)}</Text>
       {save.sheet}
     </>
   );
@@ -91,10 +92,15 @@ describe('useSave', () => {
     expect(screen.getByTestId('said')).toHaveTextContent('Something went wrong. Try again.');
   });
 
-  it('no drive on the box: nothing opens', async () => {
-    await render(<Harness d={deps({ drive: null })} />);
-    await fireEvent.press(screen.getByText('start'));
+  it('no drive on the box: Download saves straight to this iPhone, no sheet', async () => {
+    const d = deps({ drive: null });
+    await render(<Harness d={d} />);
+    await act(async () => {
+      await fireEvent.press(screen.getByText('start'));
+    });
     expect(screen.queryByRole('button', { name: /^Save to this iPhone/ })).toBeNull();
+    expect(addToPhotos).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('said')).toHaveTextContent('Saved 2 photos to this iPhone.');
   });
 
   it('the drive goes while the sheet is open: the sheet closes', async () => {
@@ -104,5 +110,33 @@ describe('useSave', () => {
     expect(screen.getByRole('button', { name: /^Copy to/ })).toBeOnTheScreen();
     await view.rerender(<Harness d={{ ...d, drive: null }} />);
     expect(screen.queryByRole('button', { name: /^Copy to/ })).toBeNull();
+  });
+
+  describe('phase (the viewer turns Download into a check mark)', () => {
+    afterEach(() => jest.useRealTimers());
+
+    it('saving, then saved for a moment, then back to null', async () => {
+      jest.useFakeTimers();
+      let done: () => void = () => {};
+      addToPhotos.mockImplementation(() => new Promise<void>((r) => (done = r)));
+      await render(<Harness d={deps({ drive: null })} />);
+      await fireEvent.press(screen.getByText('start'));
+      expect(screen.getByTestId('phase')).toHaveTextContent('saving');
+      await act(async () => done());
+      await act(async () => done());
+      expect(screen.getByTestId('phase')).toHaveTextContent('saved');
+      await act(async () => jest.advanceTimersByTime(1500));
+      expect(screen.getByTestId('phase')).toHaveTextContent('null');
+    });
+
+    it('a failure is a problem, with its words', async () => {
+      addToPhotos.mockRejectedValue(new Error('no'));
+      await render(<Harness d={deps({ drive: null })} />);
+      await act(async () => {
+        await fireEvent.press(screen.getByText('start'));
+      });
+      expect(screen.getByTestId('phase')).toHaveTextContent('problem');
+      expect(screen.getByTestId('said')).toHaveTextContent(/^Couldn't save 2 photos/);
+    });
   });
 });

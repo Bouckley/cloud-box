@@ -19,9 +19,12 @@ export type PassResult = {
   stoppedEarly: boolean;
 };
 
+/** How far through the picked files a pass is; `fraction` counts bytes too. */
+export type PickedProgress = { done: number; total: number; fraction: number };
+
 export type RunnerDeps = {
   library: Pick<Library, 'upload' | 'setFavourite' | 'roots' | 'restore'>;
-  index: Pick<BackupIndex, 'get' | 'put' | 'counts' | 'unmarkNever'>;
+  index: Pick<BackupIndex, 'get' | 'put' | 'counts'>;
   assets: () => AsyncIterable<PhoneAsset>;
   open: (a: PhoneAsset) => Promise<OpenedAsset>;
   media: MediaAdapter;
@@ -32,13 +35,21 @@ export type RunnerDeps = {
   now?: () => number;
 };
 
-type Job = { kind: 'upload'; a: PhoneAsset } | { kind: 'favourite'; a: PhoneAsset; row: Row };
+type Job =
+  | { kind: 'upload'; a: PhoneAsset }
+  | { kind: 'favourite'; a: PhoneAsset; row: Row }
+  | { kind: 'picked'; f: OpenedAsset };
 
 export type RunOptions = {
   deadline?: number;
   signal?: AbortSignal;
-  /** Phone asset ids the person chose to upload: only these, even ones trashed from the phone. */
-  only?: string[];
+  /**
+   * Files the person picked in the iOS photo picker: upload only these
+   * (not the library), and clean each up when the pass ends.
+   */
+  files?: OpenedAsset[];
+  /** With `files`: progress through them, from 0 to 1, never backwards. */
+  onProgress?: (p: PickedProgress) => void;
 };
 
 const isAbort = (e: unknown) => e instanceof Error && e.name === 'AbortError';
@@ -74,7 +85,7 @@ export class BackupRunner {
   #state: BackupState = { total: 0, done: 0, waiting: null, running: false };
   #listeners = new Set<() => void>();
   #pass: Promise<PassResult> | null = null;
-  #kind: 'all' | 'only' | null = null;
+  #kind: 'all' | 'picked' | null = null;
 
   constructor(d: RunnerDeps) {
     this.#d = d;
@@ -95,10 +106,10 @@ export class BackupRunner {
    */
   run(o: RunOptions = {}): Promise<PassResult> {
     if (this.#pass) {
-      if (!o.only && this.#kind === 'all') return this.#pass;
+      if (!o.files && this.#kind === 'all') return this.#pass;
       return this.#pass.catch(() => undefined).then(() => this.run(o));
     }
-    this.#kind = o.only ? 'only' : 'all';
+    this.#kind = o.files ? 'picked' : 'all';
     this.#pass = this.#run(o).finally(() => {
       this.#pass = null;
       this.#kind = null;
@@ -118,6 +129,15 @@ export class BackupRunner {
   }
 
   async #run(o: RunOptions): Promise<PassResult> {
+    try {
+      return await this.#work(o);
+    } finally {
+      // The picker's copies are deleted however the pass ended.
+      for (const f of o.files ?? []) await f.cleanup().catch(() => {});
+    }
+  }
+
+  async #work(o: RunOptions): Promise<PassResult> {
     const d = this.#d;
     const now = d.now ?? Date.now;
     const r: PassResult = { uploaded: 0, skipped: 0, failed: 0, stoppedEarly: false };
@@ -133,18 +153,11 @@ export class BackupRunner {
     }
 
     // First note every photo, so the count is right from the start.
-    const jobs: Job[] = [];
-    const chosen = o.only ? new Set(o.only) : null;
-    for await (const a of d.assets()) {
-      if (chosen && !chosen.has(a.id)) continue;
+    const jobs: Job[] = (o.files ?? []).map((f) => ({ kind: 'picked' as const, f }));
+    for await (const a of o.files ? [] : d.assets()) {
       const row = await d.index.get(a.id);
-      // Trashed from the phone: never again by itself, but a person may choose it.
-      if (row?.state === 'never' && !chosen) {
+      if (row?.state === 'never') {
         r.skipped++;
-      } else if (row?.state === 'never') {
-        await d.index.unmarkNever(a.id);
-        await d.index.put(pendingRow(a));
-        jobs.push({ kind: 'upload', a });
       } else if (row?.state === 'uploaded' && row.modifiedAt === a.modificationTime) {
         r.skipped++;
         if (row.itemId && row.favourite !== a.isFavorite) jobs.push({ kind: 'favourite', a, row });
@@ -158,14 +171,44 @@ export class BackupRunner {
     }
     await this.#refresh();
 
+    // Progress through picked files: whole files done, plus the current
+    // file's share of bytes sent.
+    const total = o.files?.length ?? 0;
+    let done = 0;
+    let shown = 0;
+    const tell = (part: number) => {
+      if (!o.onProgress || total === 0) return;
+      const fraction = Math.min(1, Math.max(shown, (done + part) / total));
+      shown = fraction;
+      o.onProgress({ done, total, fraction });
+    };
+    tell(0);
+
     const photos = d.library.roots().photos;
     for (const job of jobs) {
       if (o.signal?.aborted || (o.deadline !== undefined && now() >= o.deadline)) {
         r.stoppedEarly = true;
         break;
       }
-      const { a } = job;
       try {
+        if (job.kind === 'picked') {
+          const up = await d.library.upload(job.f.file, photos, d.media, {
+            ...(job.f.live ? { live: job.f.live } : {}),
+            ...(o.signal ? { signal: o.signal } : {}),
+            onProgress: (sent, all) => tell(all > 0 ? Math.min(1, sent / all) : 0),
+          });
+          if (up.kind === 'duplicate') {
+            // Picked again while in the box's Trash: bring it back, as asked.
+            if (up.trashed) await d.library.restore([up.itemId]);
+            r.skipped++;
+          } else {
+            r.uploaded++;
+          }
+          done++;
+          tell(0);
+          continue;
+        }
+        const { a } = job;
         if (job.kind === 'favourite') {
           await d.library.setFavourite(job.row.itemId!, a.isFavorite);
           await d.index.put({ ...job.row, favourite: a.isFavorite });
@@ -178,10 +221,6 @@ export class BackupRunner {
             ...(opened.live ? { live: opened.live } : {}),
             ...(o.signal ? { signal: o.signal } : {}),
           });
-          // Chosen, but in the box's Trash: bring it back, as they asked for it.
-          if (chosen && up.kind === 'duplicate' && up.trashed) {
-            await d.library.restore([up.itemId]);
-          }
           await d.index.put({
             ...pendingRow(a),
             state: 'uploaded',
@@ -213,8 +252,12 @@ export class BackupRunner {
           break;
         }
         r.failed++;
+        if (job.kind === 'picked') {
+          done++;
+          tell(0);
+        }
         if (job.kind === 'upload') {
-          await d.index.put({ ...pendingRow(a), lastError: errorCode(e) });
+          await d.index.put({ ...pendingRow(job.a), lastError: errorCode(e) });
         }
       }
       await this.#refresh();

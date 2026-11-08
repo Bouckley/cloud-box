@@ -1,4 +1,10 @@
-import type { MediaAdapter, MediaInfo, SourceFile } from '@cloudbox/core';
+import {
+  isPlace,
+  type MediaAdapter,
+  type MediaInfo,
+  type Place,
+  type SourceFile,
+} from '@cloudbox/core';
 
 const THUMB = { longest: 320, type: 'image/webp', quality: 0.8 } as const;
 const PREVIEW = { longest: 2048, type: 'image/jpeg', quality: 0.85 } as const;
@@ -42,15 +48,17 @@ export const webMedia: MediaAdapter = {
 
 async function describeImage(file: File): Promise<MediaInfo> {
   const takenAt = await exifDate(file);
+  const place = await exifPlace(file);
   let bitmap: ImageBitmap;
   try {
     bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
   } catch {
-    return { ...NONE, takenAt };
+    return { ...NONE, takenAt, place };
   }
   try {
     const info: MediaInfo = {
       takenAt,
+      place,
       width: bitmap.width,
       height: bitmap.height,
       durationMs: null,
@@ -73,6 +81,18 @@ async function exifDate(file: File): Promise<Date | null> {
       { DateTimeOriginal?: unknown; CreateDate?: unknown } | undefined;
     const d = tags?.DateTimeOriginal ?? tags?.CreateDate;
     return d instanceof Date && !Number.isNaN(d.getTime()) ? d : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Where the camera says it was taken (EXIF GPS), when it says. */
+async function exifPlace(file: File): Promise<Place | null> {
+  try {
+    const exifr = (await import('exifr')).default;
+    const g = (await exifr.gps(file)) as { latitude?: unknown; longitude?: unknown } | undefined;
+    const p = { lat: g?.latitude, lon: g?.longitude };
+    return isPlace(p) ? p : null;
   } catch {
     return null;
   }

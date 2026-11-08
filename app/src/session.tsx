@@ -18,7 +18,9 @@ import {
 } from 'react';
 import { AppState } from 'react-native';
 import { autoBackup } from './backup/autoBackup';
-import type { BackupRunner, PassResult } from './backup/runner';
+import type { OpenedAsset } from './backup/assets';
+import type { BackupRunner, PassResult, PickedProgress } from './backup/runner';
+import { resetPlaceNames } from './places/placeName';
 import { addressedFetch, BoxAddress } from './net/boxAddress';
 import { phonePlatform, secureStore } from './platform';
 
@@ -56,10 +58,10 @@ type SessionValue = {
   /** Starts a pass now (as when automatic backup is turned on). */
   backUpNow(): void;
   /**
-   * Uploads the phone photos the person chose, whether or not automatic
-   * backup is on; after any pass already running.
+   * Uploads the photos picked in the iOS photo picker, whether or not
+   * automatic backup is on; after any pass already running.
    */
-  uploadChosen(assetIds: string[]): Promise<PassResult>;
+  uploadPicked(files: OpenedAsset[], onProgress?: (p: PickedProgress) => void): Promise<PassResult>;
   /** The safety banner's input: the box's status, asked every 30 s while open. */
   banner: BannerInput;
   /** Asks the box for its status now (pull to refresh). */
@@ -151,6 +153,10 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
   const d = useMemo(() => deps ?? phoneDeps(), [deps]);
   const [state, setState] = useState<SessionState>('loading');
   const [unlocked, setUnlocked] = useState<Unlocked | null>(null);
+  // Place names come from decrypted data: with the keys gone, they go too.
+  useEffect(() => {
+    if (!unlocked) resetPlaceNames();
+  }, [unlocked]);
   const [attempt, setAttempt] = useState(0);
   // A pairing whose password has not been accepted yet: the code is single
   // use, so trying the password again must not send the code again.
@@ -359,14 +365,21 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
     if (handle.current) runPass(handle.current);
   }, [runPass]);
 
-  const uploadChosen = useCallback(
-    async (assetIds: string[]) => {
+  const uploadPicked = useCallback(
+    async (files: OpenedAsset[], onProgress?: (p: PickedProgress) => void) => {
       const h = handle.current;
-      if (!h) throw new ClientError('not_paired');
+      if (!h) {
+        for (const f of files) await f.cleanup().catch(() => {});
+        throw new ClientError('not_paired');
+      }
       // Stops between files when the app goes to the background, as a pass does.
       if (!pass.current || pass.current.signal.aborted) pass.current = new AbortController();
       try {
-        return await h.run({ only: assetIds, signal: pass.current.signal });
+        return await h.run({
+          files,
+          signal: pass.current.signal,
+          ...(onProgress ? { onProgress } : {}),
+        });
       } catch (e) {
         if (e instanceof ClientError && e.code === 'revoked') void revoked();
         throw e;
@@ -388,7 +401,7 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       retry,
       backup,
       backUpNow,
-      uploadChosen,
+      uploadPicked,
       banner,
       refreshStatus,
       boxDrive,
@@ -402,7 +415,7 @@ export function SessionProvider({ children, deps }: { children: ReactNode; deps?
       retry,
       backup,
       backUpNow,
-      uploadChosen,
+      uploadPicked,
       banner,
       refreshStatus,
       boxDrive,

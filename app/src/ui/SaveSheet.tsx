@@ -6,8 +6,8 @@ const photos = (n: number) => (n === 1 ? '1 photo' : `${numberText(n)} photos`);
 
 // ADR 0013 (Task 12b); proposed at the design review.
 export const COPY = {
-  button: 'Save',
-  title: (n: number) => (n === 1 ? 'Save this photo' : `Save ${numberText(n)} photos`),
+  button: 'Download',
+  title: (n: number) => (n === 1 ? 'Download this photo' : `Download ${numberText(n)} photos`),
   phone: 'Save to this iPhone',
   phoneDetail: (n: number) =>
     n === 1 ? "Adds it to this iPhone's Photos." : "Adds them to this iPhone's Photos.",

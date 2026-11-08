@@ -73,16 +73,6 @@ describe('BackupIndex', () => {
     expect(await ix.get('A1')).toMatchObject({ state: 'never', modifiedAt: 5 });
   });
 
-  it('choosing a photo trashed from the phone lets it back up again', async () => {
-    const ix = await BackupIndex.open();
-    await ix.markNever('A1');
-    await ix.put(row('A2', { state: 'uploaded', itemId: 'i2' }));
-    await ix.unmarkNever('A1');
-    await ix.unmarkNever('A2');
-    expect(await ix.get('A1')).toMatchObject({ state: 'pending' });
-    expect(await ix.get('A2')).toMatchObject({ state: 'uploaded' });
-  });
-
   it('reopening keeps the rows', async () => {
     await (await BackupIndex.open()).put(row('A1'));
     expect(await (await BackupIndex.open()).all()).toEqual([row('A1')]);

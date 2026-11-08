@@ -25,10 +25,14 @@ picker. The owner rejected it: the drive belongs on the box.
   404 `drive_missing`. `/v1/status` leaves it out, so it never counts
   toward safety. The phone asks for it with every status poll (30 s while
   open, and on return).
-- **Save shows only while a drive is plugged in.** The viewer's Save
-  button and the timeline's Select (a select mode exists only to save)
-  appear only while the box sees a drive. If the drive is pulled out,
-  selecting ends and the sheet closes.
+- **Download is always there** (amended 2026-11-07; the owner: "in photos
+  there should be an option to download the photo too"). The button is
+  `Download` in the viewer and the select bar. With no drive on the box it
+  saves straight to this iPhone. With a drive plugged in, the sheet asks
+  where; if the drive is pulled out, the sheet closes. In the viewer the
+  button itself shows it (amended 2026-11-07, owner request): a spinner
+  while saving, a check mark for 1.5 s when everything saved, then
+  Download again; a line of text shows only when something didn't save.
 - **The sheet asks one thing: where.**
   - `Save to this iPhone`: decrypts each original on the phone and adds
     it to the iPhone's Photos, under its own name. A Live Photo saves its

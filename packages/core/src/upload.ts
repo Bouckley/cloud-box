@@ -12,7 +12,7 @@ import {
   type BlobRole,
 } from '@cloudbox/crypto';
 import { BoxError, ClientError } from './errors.ts';
-import { encodeMeta, parseMeta, type ItemMeta } from './meta.ts';
+import { encodeMeta, isPlace, parseMeta, type ItemMeta, type Place } from './meta.ts';
 import { b64, must, type AuthedClient } from './transport.ts';
 
 /** A file to upload. The web wraps a File; tests wrap bytes. */
@@ -29,6 +29,8 @@ export type MediaInfo = {
   width: number | null;
   height: number | null;
   durationMs: number | null;
+  /** Where it was taken, when the device knows (ItemMeta.place). */
+  place?: Place | null;
   thumb?: { bytes: Uint8Array; mime: string };
   preview?: { bytes: Uint8Array; mime: string };
 };
@@ -378,6 +380,7 @@ export async function uploadFile(
       favourite: options.favourite === true,
       thumbMime: blobs.thumb ? info.thumb!.mime : null,
       previewMime: blobs.preview ? info.preview!.mime : null,
+      ...(isPlace(info.place) ? { place: { lat: info.place.lat, lon: info.place.lon } } : {}),
     };
     // Never store metadata this app could not read back.
     if (!parseMeta(meta)) throw new Error('Could not describe this file.');

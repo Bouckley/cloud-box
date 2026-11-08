@@ -62,6 +62,11 @@ jest.mock('expo-media-library', () => {
     async getFilename() {
       return mockLibrary.files[this.id]?.filename ?? 'IMG.HEIC';
     }
+    async getLocation() {
+      const f = mockLibrary.files[this.id];
+      if (f?.locationError) throw new Error('no location access');
+      return f?.location ?? null;
+    }
     static async delete(assets: Asset[]) {
       if (mockLibrary.declineDelete) throw new Error('User declined');
       mockLibrary.deleted.push(...assets.map((a) => a.id));
@@ -101,7 +106,14 @@ const mockLibrary = {
   declineDelete: false,
   files: {} as Record<
     string,
-    { uri: string; filename?: string; live?: string; liveError?: boolean }
+    {
+      uri: string;
+      filename?: string;
+      live?: string;
+      liveError?: boolean;
+      location?: { latitude: number; longitude: number };
+      locationError?: boolean;
+    }
   >,
 };
 
@@ -191,6 +203,32 @@ describe('openAsset', () => {
     await opened.cleanup();
     // A Photos library file is never deleted.
     expect(fs.mockFiles.has(`${LIBRARY}IMG_0001.HEIC`)).toBe(true);
+  });
+
+  it('where it was taken comes from Photos, on the still and its video', async () => {
+    fs.mockFiles.set(`${LIBRARY}IMG_0001.HEIC`, new Uint8Array([1]));
+    fs.mockFiles.set(`${TMP}live.MOV`, new Uint8Array([2]));
+    mockLibrary.files.A1 = {
+      uri: `${LIBRARY}IMG_0001.HEIC`,
+      filename: 'IMG_0001.HEIC',
+      live: `${TMP}live.MOV`,
+      location: { latitude: 50.8225, longitude: -0.1372 },
+    };
+    const opened = await openAsset(photo('A1', { isLivePhoto: true }));
+    expect(opened.file.place).toEqual({ lat: 50.8225, lon: -0.1372 });
+    await opened.cleanup();
+  });
+
+  it('no location, or none allowed: no place, still opened', async () => {
+    fs.mockFiles.set(`${LIBRARY}IMG_0001.HEIC`, new Uint8Array([1]));
+    mockLibrary.files.A1 = { uri: `${LIBRARY}IMG_0001.HEIC`, filename: 'IMG_0001.HEIC' };
+    expect((await openAsset(photo('A1'))).file.place).toBeNull();
+    mockLibrary.files.A1 = {
+      uri: `${LIBRARY}IMG_0001.HEIC`,
+      filename: 'IMG_0001.HEIC',
+      locationError: true,
+    };
+    expect((await openAsset(photo('A1'))).file.place).toBeNull();
   });
 
   it('an edited photo uses the rendered image', async () => {

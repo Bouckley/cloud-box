@@ -219,6 +219,7 @@ describe('upload and download', () => {
         width: 4032,
         height: 3024,
         durationMs: null,
+        place: { lat: 50.8225, lon: -0.1372 },
         thumb: { bytes: thumb, mime: 'image/webp' },
         preview: { bytes: preview, mime: 'image/jpeg' },
       }),
@@ -235,10 +236,26 @@ describe('upload and download', () => {
       height: 3024,
       thumbMime: 'image/webp',
       previewMime: 'image/jpeg',
+      place: { lat: 50.8225, lon: -0.1372 },
     });
     expect(Object.keys(item.blobs).sort()).toEqual(['original', 'preview', 'thumb']);
     expect(await me.library.readBlob(item, 'thumb')).toEqual(thumb);
     expect(await me.library.readBlob(item, 'preview')).toEqual(preview);
+  });
+
+  it('a place out of range is left out, the photo still uploaded', async () => {
+    const { me } = await setUpOwner(box);
+    const media: MediaAdapter = {
+      describe: async () => ({
+        takenAt: null,
+        width: null,
+        height: null,
+        durationMs: null,
+        place: { lat: 123, lon: 0 },
+      }),
+    };
+    const r = await me.library.upload(file('x.jpg', random(100)), me.library.roots().photos, media);
+    expect(me.library.snapshot().items.get(r.itemId)?.meta).not.toHaveProperty('place');
   });
 
   it('a media adapter that fails still uploads the original', async () => {

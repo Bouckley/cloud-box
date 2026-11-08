@@ -105,4 +105,12 @@ describe('BackupView', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Upload photos' }));
     expect(p.onUpload).toHaveBeenCalled();
   });
+
+  it('while photos upload, the row waits and the page says how it went', async () => {
+    await show({ uploading: true, said: 'Uploading 1 of 2…', progress: 0.25 });
+    expect(screen.getByRole('button', { name: 'Upload photos' })).toBeDisabled();
+    expect(screen.getByText('Uploading 1 of 2…')).toBeOnTheScreen();
+    const bar = screen.getByRole('progressbar', { name: 'Upload progress' });
+    expect(bar.props.accessibilityValue).toMatchObject({ min: 0, max: 100, now: 25 });
+  });
 });

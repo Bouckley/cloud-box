@@ -4,11 +4,13 @@ import { autoBackup, setAutoBackup } from '@/backup/autoBackup';
 import { useBackup } from '@/backup/useBackup';
 import { BackupView } from '@/screens/Backup';
 import { useSession } from '@/session';
+import { useSessionUpload } from '@/upload/useUpload';
 
 export default function Backup() {
   const router = useRouter();
   const { backUpNow } = useSession();
   const state = useBackup();
+  const upload = useSessionUpload();
   const [auto, setAuto] = useState<boolean | null>(null);
 
   useEffect(() => {
@@ -30,7 +32,10 @@ export default function Backup() {
           .catch(() => setAuto(!on));
       }}
       onFreeUp={() => router.push('/free-up-space')}
-      onUpload={() => router.push('/upload')}
+      onUpload={upload.start}
+      uploading={upload.busy}
+      progress={upload.progress}
+      said={upload.said}
       onBackUpNow={backUpNow}
       onClose={() => router.back()}
     />

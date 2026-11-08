@@ -21,6 +21,7 @@ import type { BackupState } from '@/backup/runner';
 import { color, space, target, type } from '@/theme/tokens';
 import type { Thumbs } from '../../thumbs';
 import { PhotoGrid } from '../../ui/PhotoGrid';
+import { ProgressBar } from '../../ui/ProgressBar';
 import { AlbumsIcon, SaveIcon, TrashIcon } from '../../ui/icons';
 import { COPY as SAVE } from '../../ui/SaveSheet';
 import { BackupLine, SafetyBanner } from '../../ui/SafetyBanner';
@@ -30,26 +31,18 @@ import { SelectBar, useSelection, type BarAction } from '../../ui/SelectBar';
 export const ADD_TO_ALBUM = 'Add to album';
 export const MOVE_TO_ALBUM = 'Move to album';
 
-/** What the select bar offers: the album action, Delete, then Save while the box has a drive. */
+/** What the select bar offers: the album action, Delete, then Download. */
 export function barActions(
   album: string,
   onAlbum: (items: ItemView[]) => void,
   onDelete: (items: ItemView[]) => void,
-  canSave: boolean,
   onSave: (items: ItemView[]) => void,
 ): BarAction[] {
-  const actions: BarAction[] = [
+  return [
     { label: album, icon: (s) => <AlbumsIcon size={18} stroke={s} />, onPress: onAlbum },
     { label: 'Delete', icon: (s) => <TrashIcon size={18} stroke={s} />, onPress: onDelete },
+    { label: SAVE.button, icon: (s) => <SaveIcon size={18} stroke={s} />, onPress: onSave },
   ];
-  if (canSave) {
-    actions.push({
-      label: SAVE.button,
-      icon: (s) => <SaveIcon size={18} stroke={s} />,
-      onPress: onSave,
-    });
-  }
-  return actions;
 }
 
 /**
@@ -68,8 +61,9 @@ export function PhotosView({
   onAddToAlbum,
   onDelete,
   onUpload,
+  uploading = false,
+  progress = null,
   onSave,
-  canSave,
   said,
   refreshing,
 }: {
@@ -87,12 +81,14 @@ export function PhotosView({
   onAddToAlbum: (items: ItemView[]) => void;
   /** Opens the delete sheet for the chosen photos. */
   onDelete: (items: ItemView[]) => void;
-  /** Opens Upload photos (choose from this iPhone). */
+  /** Opens the iOS photo picker to upload chosen photos now. */
   onUpload: () => void;
+  /** While picked photos upload: Upload waits. */
+  uploading?: boolean;
+  /** While picked photos upload: how far, 0 to 1. */
+  progress?: number | null;
   /** Save (ADR 0013) the photos chosen while selecting. */
   onSave: (items: ItemView[]) => void;
-  /** Save shows only while a drive is plugged into the box. */
-  canSave: boolean;
   /** What just happened ("Added to Garden", "Saving 3 of 40…"). */
   said: string;
   refreshing: boolean;
@@ -114,11 +110,15 @@ export function PhotosView({
           <View style={styles.actions}>
             <Pressable
               accessibilityRole="button"
-              accessibilityLabel="Upload"
+              accessibilityLabel={uploading ? 'Uploading…' : 'Upload'}
+              accessibilityState={{ disabled: uploading, busy: uploading }}
+              disabled={uploading}
               onPress={onUpload}
-              style={({ pressed }) => [styles.select, pressed && styles.pressed]}
+              style={({ pressed }) => [styles.select, (pressed || uploading) && styles.pressed]}
             >
-              <Text style={[styles.selectText, { fontSize: t.body }]}>Upload</Text>
+              <Text style={[styles.selectText, { fontSize: t.body }]}>
+                {uploading ? 'Uploading…' : 'Upload'}
+              </Text>
             </Pressable>
             {items.length > 0 ? (
               <Pressable
@@ -137,6 +137,9 @@ export function PhotosView({
         <Text accessibilityLiveRegion="polite" style={[styles.said, { fontSize: t.sm }]}>
           {said}
         </Text>
+      ) : null}
+      {uploading && progress !== null ? (
+        <ProgressBar value={progress} label="Upload progress" />
       ) : null}
       <SafetyBanner input={banner} now={now} photoCount={items.length} onPress={onBackup} />
       <BackupLine state={backup} onPress={onBackup} />
@@ -173,7 +176,7 @@ export function PhotosView({
         <SelectBar
           items={items}
           selected={selected}
-          actions={barActions(ADD_TO_ALBUM, onAddToAlbum, onDelete, canSave, onSave)}
+          actions={barActions(ADD_TO_ALBUM, onAddToAlbum, onDelete, onSave)}
           onDone={stop}
         />
       ) : null}

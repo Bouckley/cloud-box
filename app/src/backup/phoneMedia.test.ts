@@ -82,6 +82,7 @@ describe('phoneMedia', () => {
       }),
     ]);
     expect(info).toEqual({
+      place: null,
       takenAt: new Date(1_700_000_000_000),
       width: 4032,
       height: 3024,
@@ -123,6 +124,12 @@ describe('phoneMedia', () => {
     ]);
     expect(info).toMatchObject({ durationMs: 2500, width: 1920, height: 1080 });
     expect(fs.mockFiles.size).toBe(0);
+  });
+
+  it('passes on where it was taken', async () => {
+    const info = await phoneMedia.describe(file({ place: { lat: 50.8, lon: -0.1 } }));
+    expect(info.place).toEqual({ lat: 50.8, lon: -0.1 });
+    expect((await phoneMedia.describe(file())).place).toBeNull();
   });
 
   it('no date: takenAt is null', async () => {

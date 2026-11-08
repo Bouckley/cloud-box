@@ -13,7 +13,7 @@ afterEach(() => jest.restoreAllMocks());
 describe('SaveSheet', () => {
   it('one photo: this iPhone or the drive on the box, each explained', async () => {
     await show(1);
-    expect(screen.getByRole('header', { name: 'Save this photo' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Download this photo' })).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Save to this iPhone/ })).toBeOnTheScreen();
     expect(screen.getByText("Adds it to this iPhone's Photos.")).toBeOnTheScreen();
     expect(screen.getByRole('button', { name: /^Copy to Samsung T7/ })).toBeOnTheScreen();
@@ -24,7 +24,7 @@ describe('SaveSheet', () => {
 
   it('several photos read as several', async () => {
     await show(40);
-    expect(screen.getByRole('header', { name: 'Save 40 photos' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Download 40 photos' })).toBeOnTheScreen();
     expect(screen.getByText("Adds them to this iPhone's Photos.")).toBeOnTheScreen();
   });
 

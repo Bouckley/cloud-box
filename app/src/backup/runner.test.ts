@@ -58,8 +58,15 @@ function fakeLibrary() {
       f: SourceFile,
       collectionId: string,
       _m: unknown,
-      o?: { live?: SourceFile; favourite?: boolean },
+      o?: {
+        live?: SourceFile;
+        favourite?: boolean;
+        onProgress?: (sent: number, total: number) => void;
+      },
     ): Promise<UploadResult> {
+      // Half the bytes, then all of them, as a real upload reports.
+      o?.onProgress?.(50, 100);
+      o?.onProgress?.(100, 100);
       uploads.push({
         name: f.name,
         collectionId,
@@ -310,61 +317,122 @@ describe('BackupRunner', () => {
     expect(seen.at(-1)).toBe(2);
   });
 
-  describe('chosen photos', () => {
-    it('uploads only the chosen ones', async () => {
-      const t = await setup([asset('A1'), asset('A2'), asset('A3')]);
-      const r = await t.runner.run({ only: ['A3', 'A1'] });
-      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg', 'A3.jpg']);
-      expect(r).toMatchObject({ uploaded: 2, failed: 0 });
-      expect(await t.index.get('A2')).toBeNull();
-    });
+  describe('picked photos', () => {
+    const picked = (name: string, live = false): OpenedAsset & { cleaned: () => boolean } => {
+      let gone = false;
+      return {
+        file: src(`${name}.jpg`),
+        ...(live ? { live: src(`${name}.mov`) } : {}),
+        cleanup: async () => void (gone = true),
+        cleaned: () => gone,
+      };
+    };
 
-    it('one already on the box is not sent twice', async () => {
+    it('uploads only the picked files, each cleaned up after', async () => {
       const t = await setup([asset('A1')]);
-      await t.runner.run({});
-      const r = await t.runner.run({ only: ['A1'] });
-      expect(t.library.uploads).toHaveLength(1);
-      expect(r).toMatchObject({ uploaded: 0, skipped: 1 });
+      const files = [picked('P1'), picked('P2')];
+      const r = await t.runner.run({ files });
+      expect(t.library.uploads.map((u) => [u.name, u.collectionId])).toEqual([
+        ['P1.jpg', PHOTOS],
+        ['P2.jpg', PHOTOS],
+      ]);
+      expect(r).toMatchObject({ uploaded: 2, failed: 0 });
+      expect(files.every((f) => f.cleaned())).toBe(true);
+      expect(await t.index.get('A1')).toBeNull();
     });
 
-    it('one moved to Trash from this iPhone goes up again when chosen', async () => {
-      const t = await setup([asset('A1'), asset('A2')]);
-      await t.index.markNever('A1');
-      await t.index.markNever('A2');
-      await t.runner.run({ only: ['A1'] });
-      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg']);
-      expect(await t.index.get('A1')).toMatchObject({ state: 'uploaded' });
-      expect(await t.index.get('A2')).toMatchObject({ state: 'never' });
+    it('reports progress across the picked files, bytes included', async () => {
+      const t = await setup([]);
+      const seen: { done: number; total: number; fraction: number }[] = [];
+      await t.runner.run({ files: [picked('P1'), picked('P2')], onProgress: (p) => seen.push(p) });
+      expect(seen[0]).toEqual({ done: 0, total: 2, fraction: 0 });
+      expect(seen).toContainEqual({ done: 0, total: 2, fraction: 0.25 });
+      expect(seen).toContainEqual({ done: 1, total: 2, fraction: 0.5 });
+      expect(seen).toContainEqual({ done: 1, total: 2, fraction: 0.75 });
+      expect(seen.at(-1)).toEqual({ done: 2, total: 2, fraction: 1 });
+      // Never goes backwards.
+      const fractions = seen.map((p) => p.fraction);
+      expect(fractions).toEqual([...fractions].sort((a, b) => a - b));
+    });
+
+    it('a failed file still moves progress on', async () => {
+      const t = await setup([]);
+      t.library.results.set('P1.jpg', async () => {
+        throw new Error('nope');
+      });
+      const seen: number[] = [];
+      await t.runner.run({
+        files: [picked('P1'), picked('P2')],
+        onProgress: (p) => seen.push(p.fraction),
+      });
+      expect(seen.at(-1)).toBe(1);
+    });
+
+    it('a Live Photo goes up with its video', async () => {
+      const t = await setup([]);
+      await t.runner.run({ files: [picked('P1', true)] });
+      expect(t.library.uploads[0]).toMatchObject({ name: 'P1.jpg', live: 'P1.mov' });
     });
 
     it("one in the box's Trash is restored, so it shows in Photos", async () => {
-      const t = await setup([asset('A1')]);
-      t.library.results.set('A1.jpg', async () => ({
+      const t = await setup([]);
+      t.library.results.set('P1.jpg', async () => ({
         kind: 'duplicate',
         itemId: 'old-1',
         trashed: true,
       }));
-      await t.runner.run({ only: ['A1'] });
+      const r = await t.runner.run({ files: [picked('P1')] });
       expect(t.library.restored).toEqual(['old-1']);
+      expect(r).toMatchObject({ uploaded: 0, skipped: 1 });
     });
 
-    it('a full pass already running: the chosen ones go after it', async () => {
-      const t = await setup([asset('A1'), asset('A2')]);
-      await t.index.markNever('A2');
-      const full = t.runner.run({});
-      const chosen = t.runner.run({ only: ['A2'] });
-      expect(chosen).not.toBe(full);
-      await Promise.all([full, chosen]);
-      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg', 'A2.jpg']);
+    it('one already on the box counts as skipped', async () => {
+      const t = await setup([]);
+      t.library.results.set('P1.jpg', async () => ({
+        kind: 'duplicate',
+        itemId: 'old-1',
+        trashed: false,
+      }));
+      expect(await t.runner.run({ files: [picked('P1')] })).toMatchObject({
+        uploaded: 0,
+        skipped: 1,
+      });
+      expect(t.library.restored).toEqual([]);
     });
 
-    it('a full pass asked for during a chosen one runs after it', async () => {
-      const t = await setup([asset('A1'), asset('A2')]);
-      const chosen = t.runner.run({ only: ['A2'] });
+    it('a failed one is counted and still cleaned up', async () => {
+      const t = await setup([]);
+      t.library.results.set('P1.jpg', async () => {
+        throw new ClientError('read_failed' as never);
+      });
+      const f = picked('P1');
+      expect(await t.runner.run({ files: [f] })).toMatchObject({ failed: 1 });
+      expect(f.cleaned()).toBe(true);
+    });
+
+    it('not on Wi-Fi: nothing sent, files cleaned up', async () => {
+      const t = await setup([], { onWifi: async () => false });
+      const f = picked('P1');
+      expect(await t.runner.run({ files: [f] })).toMatchObject({ stoppedEarly: true });
+      expect(t.library.uploads).toHaveLength(0);
+      expect(f.cleaned()).toBe(true);
+    });
+
+    it('a full pass already running: the picked ones go after it', async () => {
+      const t = await setup([asset('A1')]);
       const full = t.runner.run({});
-      expect((await chosen).uploaded).toBe(1);
-      expect((await full).uploaded).toBe(1);
-      expect(t.library.uploads.map((u) => u.name)).toEqual(['A2.jpg', 'A1.jpg']);
+      const mine = t.runner.run({ files: [picked('P1')] });
+      expect(mine).not.toBe(full);
+      await Promise.all([full, mine]);
+      expect(t.library.uploads.map((u) => u.name)).toEqual(['A1.jpg', 'P1.jpg']);
+    });
+
+    it('a full pass asked for during a picked one runs after it', async () => {
+      const t = await setup([asset('A1')]);
+      const mine = t.runner.run({ files: [picked('P1')] });
+      const full = t.runner.run({});
+      await Promise.all([mine, full]);
+      expect(t.library.uploads.map((u) => u.name)).toEqual(['P1.jpg', 'A1.jpg']);
     });
   });
 });

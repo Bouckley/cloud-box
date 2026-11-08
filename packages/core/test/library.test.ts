@@ -199,6 +199,15 @@ describe('library', () => {
     expect(item.meta?.name).toBe('cat.jpg');
   });
 
+  it('favouriting keeps where the photo was taken', async () => {
+    const { me } = await setUpOwner(box);
+    const place = { lat: 50.8225, lon: -0.1372 };
+    const id = await createItem(me, me.library.roots().photos, { ...meta('cat.jpg'), place });
+    await me.library.sync();
+    await me.library.setFavourite(id, true);
+    expect(me.library.snapshot().items.get(id)?.meta?.place).toEqual(place);
+  });
+
   it('a photo favourited shows in Favourites, and leaves it when unset', async () => {
     const { me } = await setUpOwner(box);
     const id = await createItem(me, me.library.roots().photos, meta('cat.jpg'));

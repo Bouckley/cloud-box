@@ -8,19 +8,21 @@ import { useSessionSave } from '@/export/useSave';
 import { useLibrary } from '@/library';
 import { PhotosView } from '@/screens/photos/Photos';
 import { useSession } from '@/session';
+import { useSessionUpload } from '@/upload/useUpload';
 
 export default function Photos() {
   const router = useRouter();
-  const { banner, refreshStatus, boxDrive, unlocked } = useSession();
+  const { banner, refreshStatus, unlocked } = useSession();
   const lib = useLibrary();
   const backup = useBackup();
   const [refreshing, setRefreshing] = useState(false);
   const save = useSessionSave(lib?.library);
+  const upload = useSessionUpload();
   const picker = useAlbumPicker(lib?.library, lib?.thumbs ?? NO_THUMBS);
   const del = useDelete(() =>
     lib ? phoneRemoveDeps(lib.library, unlocked) : Promise.reject(new Error('locked')),
   );
-  const [last, setLast] = useState<'album' | 'save' | 'delete'>('album');
+  const [last, setLast] = useState<'album' | 'save' | 'delete' | 'upload'>('album');
 
   const onRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -45,7 +47,12 @@ export default function Photos() {
         onOpen={(id) => router.push({ pathname: '/photo/[id]', params: { id } })}
         onRefresh={() => void onRefresh()}
         onBackup={() => router.push('/backup')}
-        onUpload={() => router.push('/upload')}
+        onUpload={() => {
+          setLast('upload');
+          upload.start();
+        }}
+        uploading={upload.busy}
+        progress={upload.progress}
         onAddToAlbum={(items) => {
           setLast('album');
           picker.start(items);
@@ -58,8 +65,15 @@ export default function Photos() {
           setLast('delete');
           void del.start(items);
         }}
-        canSave={boxDrive !== null}
-        said={last === 'album' ? picker.said : last === 'delete' ? del.said : save.said}
+        said={
+          last === 'album'
+            ? picker.said
+            : last === 'delete'
+              ? del.said
+              : last === 'upload'
+                ? upload.said
+                : save.said
+        }
         refreshing={refreshing}
       />
       {save.sheet}

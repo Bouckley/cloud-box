@@ -5,6 +5,7 @@ import { color, radius, space, target, type } from '@/theme/tokens';
 import { ChevronLeftIcon, NoSignalIcon, ShieldCheckIcon } from '../ui/icons';
 import { Button } from '../ui/Button';
 import { Page } from '../ui/Page';
+import { ProgressBar } from '../ui/ProgressBar';
 
 // M3 Copy table, "Backup page".
 export const COPY = {
@@ -33,6 +34,9 @@ export function BackupView({
   onFreeUp,
   onBackUpNow,
   onUpload,
+  uploading = false,
+  progress = null,
+  said = '',
   onClose,
 }: {
   /** Null until the backup has counted the phone's photos. */
@@ -43,8 +47,14 @@ export function BackupView({
   onFreeUp: () => void;
   /** Uploads what's left now, whether or not automatic backup is on. */
   onBackUpNow: () => void;
-  /** Opens Upload photos (choose from this iPhone). */
+  /** Opens the iOS photo picker to upload chosen photos now. */
   onUpload: () => void;
+  /** While picked photos upload. */
+  uploading?: boolean;
+  /** While picked photos upload: how far, 0 to 1. */
+  progress?: number | null;
+  /** How the upload went ("Uploaded 3 photos to your box."). */
+  said?: string;
   onClose: () => void;
 }) {
   const t = type();
@@ -110,15 +120,21 @@ export function BackupView({
       ) : null}
 
       {[
-        { label: COPY.upload, onPress: onUpload },
-        { label: COPY.freeUp, onPress: onFreeUp },
+        { label: COPY.upload, onPress: onUpload, off: uploading },
+        { label: COPY.freeUp, onPress: onFreeUp, off: false },
       ].map((l) => (
         <Pressable
           key={l.label}
           accessibilityRole="button"
           accessibilityLabel={l.label}
+          accessibilityState={{ disabled: l.off, busy: l.off }}
+          disabled={l.off}
           onPress={l.onPress}
-          style={({ pressed }) => [styles.card, styles.linkRow, pressed && styles.pressed]}
+          style={({ pressed }) => [
+            styles.card,
+            styles.linkRow,
+            (pressed || l.off) && styles.pressed,
+          ]}
         >
           <Text style={[styles.settingTitle, { fontSize: t.body }]}>{l.label}</Text>
           <View style={styles.chevron}>
@@ -126,6 +142,14 @@ export function BackupView({
           </View>
         </Pressable>
       ))}
+      {said ? (
+        <Text accessibilityLiveRegion="polite" style={[styles.said, { fontSize: t.body }]}>
+          {said}
+        </Text>
+      ) : null}
+      {uploading && progress !== null ? (
+        <ProgressBar value={progress} label="Upload progress" />
+      ) : null}
     </Page>
   );
 }
@@ -156,4 +180,5 @@ const styles = StyleSheet.create({
   },
   chevron: { transform: [{ rotate: '180deg' }] },
   pressed: { opacity: 0.6 },
+  said: { color: color.ink, fontWeight: '600', lineHeight: 24, paddingHorizontal: space[1] },
 });

@@ -23,7 +23,15 @@ export {
   type LibrarySnapshot,
   type TrashView,
 } from './library.ts';
-export { decodeMeta, encodeMeta, parseMeta, type CollectionName, type ItemMeta } from './meta.ts';
+export {
+  decodeMeta,
+  encodeMeta,
+  isPlace,
+  parseMeta,
+  type CollectionName,
+  type ItemMeta,
+  type Place,
+} from './meta.ts';
 export {
   noMedia,
   RETRY_DELAYS_MS,

@@ -18,7 +18,6 @@ async function show(scope: Scope, snapshot: LibrarySnapshot | null = library(), 
     onAlbum: jest.fn(),
     onDelete: jest.fn(),
     onSave: jest.fn(),
-    canSave: true,
     said: '',
     ...over,
   };
@@ -101,10 +100,10 @@ describe('AlbumView', () => {
   });
 
   it('in Favourites, the select bar adds to an album', async () => {
-    await show({ kind: 'favourites' }, library(), { canSave: false });
+    await show({ kind: 'favourites' }, library());
     await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
     expect(screen.getByRole('button', { name: 'Add to album' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeOnTheScreen();
   });
 
   it('says what just happened', async () => {

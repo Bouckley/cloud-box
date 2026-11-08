@@ -53,6 +53,7 @@ export const phoneMedia: MediaAdapter = {
   async describe(f): Promise<MediaInfo> {
     if (!isPhone(f)) return { takenAt: null, width: null, height: null, durationMs: null };
     const base = {
+      place: f.place ?? null,
       takenAt: f.takenAt === null ? null : new Date(f.takenAt),
       width: f.width,
       height: f.height,

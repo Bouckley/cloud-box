@@ -21,7 +21,6 @@ async function show(snapshot: LibrarySnapshot | null, over = {}) {
     onAddToAlbum: jest.fn(),
     onDelete: jest.fn(),
     onUpload: jest.fn(),
-    canSave: true,
     said: '',
     refreshing: false,
     ...over,
@@ -114,7 +113,7 @@ describe('PhotosView', () => {
     const p = await show(snap(items));
     await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
     await fireEvent.press(screen.getByRole('imagebutton'));
-    await fireEvent.press(screen.getByRole('button', { name: 'Save' }));
+    await fireEvent.press(screen.getByRole('button', { name: 'Download' }));
     expect(p.onSave).toHaveBeenCalledWith(items);
   });
 
@@ -128,11 +127,11 @@ describe('PhotosView', () => {
     expect(p.onDelete).toHaveBeenCalledWith(items);
   });
 
-  it('no drive on the box: Select is there, Save is not', async () => {
-    await show(snap([photo('a', '2026-11-03T14:00:00Z')]), { canSave: false });
+  it('Download is always in the select bar', async () => {
+    await show(snap([photo('a', '2026-11-03T14:00:00Z')]));
     await fireEvent.press(screen.getByRole('button', { name: 'Select' }));
     expect(screen.getByRole('button', { name: 'Add to album' })).toBeOnTheScreen();
-    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Download' })).toBeOnTheScreen();
   });
 
   it('Cancel leaves selecting; tiles open again', async () => {
@@ -153,5 +152,12 @@ describe('PhotosView', () => {
     const p = await show(snap([]));
     await fireEvent.press(screen.getByRole('button', { name: 'Upload' }));
     expect(p.onUpload).toHaveBeenCalled();
+  });
+
+  it('while photos upload, Upload waits', async () => {
+    await show(snap([]), { uploading: true, progress: 0.5, said: 'Uploading 2 of 3…' });
+    expect(screen.getByRole('button', { name: 'Uploading…' })).toBeDisabled();
+    const bar = screen.getByRole('progressbar', { name: 'Upload progress' });
+    expect(bar.props.accessibilityValue).toMatchObject({ now: 50 });
   });
 });

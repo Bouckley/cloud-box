@@ -65,11 +65,36 @@ export default ({ config }: ConfigContext): ExpoConfig => ({
       'expo-media-library',
       {
         photosPermission: 'Cloud Box backs up your photos and videos to your own box at home.',
-        // The app never saves into the library.
-        savePhotosPermission: false,
+        // Download puts photos from the box back into Photos (ADR 0013).
+        savePhotosPermission: 'Cloud Box saves the photos you download from your box to Photos.',
         isAccessMediaLocationEnabled: true,
       },
     ],
+    [
+      // Upload: the iOS photo picker (ADR 0015). Picking only: no camera.
+      'expo-image-picker',
+      {
+        photosPermission: 'Cloud Box backs up your photos and videos to your own box at home.',
+        cameraPermission: false,
+        microphonePermission: false,
+      },
+    ],
+    [
+      // Place names only (Apple's lookup of a photo's own coordinates). The
+      // app never asks where the phone is, so every location prompt is off.
+      'expo-location',
+      {
+        locationAlwaysAndWhenInUsePermission: false,
+        locationAlwaysPermission: false,
+        locationWhenInUsePermission: false,
+        locationFullAccuracyPermission: false,
+        motionUsagePermission: false,
+        isIosBackgroundLocationEnabled: false,
+        isAndroidBackgroundLocationEnabled: false,
+      },
+    ],
+    // Live Photo motion in the viewer. No picture-in-picture or background audio.
+    ['expo-video', { supportsPictureInPicture: false, supportsBackgroundPlayback: false }],
   ],
   experiments: { typedRoutes: true, reactCompiler: true },
   owner: 'bouckley',

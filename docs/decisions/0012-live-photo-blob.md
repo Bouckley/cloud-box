@@ -27,6 +27,7 @@ good once Recently Deleted empties. The owner chose to keep it.
 
 ## Consequences
 
-- The web shows the still; playing the motion is later work.
+- The web shows the still; playing the motion is later work. The phone
+  plays it when you hold the photo (ADR 0016).
 - Status, replication and Trash already work per blob, so a `live` blob is
   copied and purged with its item.

@@ -22,9 +22,11 @@ export default function RootLayout() {
         <Stack.Screen
           name="photo/[id]"
           options={{
-            presentation: 'fullScreenModal',
+            // Transparent, so Photos shows through as the photo is swiped down.
+            // The viewer draws its own black.
+            presentation: 'transparentModal',
             animation: 'fade',
-            contentStyle: { backgroundColor: '#000000' },
+            contentStyle: { backgroundColor: 'transparent' },
           }}
         />
       </Stack>

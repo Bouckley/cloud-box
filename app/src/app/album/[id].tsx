@@ -18,7 +18,7 @@ export default function Album() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const scope = albumScope(id ?? '');
   const router = useRouter();
-  const { boxDrive, unlocked } = useSession();
+  const { unlocked } = useSession();
   const lib = useLibrary();
   const picker = useAlbumPicker(lib?.library, lib?.thumbs ?? NO_THUMBS);
   const save = useSessionSave(lib?.library);
@@ -54,7 +54,6 @@ export default function Album() {
           setLast('delete');
           void del.start(items);
         }}
-        canSave={boxDrive !== null}
         said={last === 'album' ? picker.said : last === 'delete' ? del.said : save.said}
       />
       {picker.sheet}

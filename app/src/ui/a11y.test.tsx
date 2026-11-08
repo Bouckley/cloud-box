@@ -10,7 +10,6 @@ import { FreeUpSpaceView } from '../screens/FreeUpSpace';
 import { AlbumsView } from '../screens/albums/Albums';
 import { AlbumView } from '../screens/albums/AlbumView';
 import { PhotosView } from '../screens/photos/Photos';
-import { ChoosePhotosView } from '../screens/upload/ChoosePhotos';
 import { Viewer } from '../screens/photos/Viewer';
 import type { Thumbs } from '../thumbs';
 import { DeleteSheet } from './DeleteSheet';
@@ -37,7 +36,6 @@ const SCREENS: Record<string, () => ReactElement> = {
       onAddToAlbum={noop}
       onDelete={noop}
       onUpload={noop}
-      canSave={false}
       said=""
       refreshing={false}
     />
@@ -52,7 +50,6 @@ const SCREENS: Record<string, () => ReactElement> = {
       onFavourite={noop}
       onDelete={noop}
       onSave={noop}
-      canSave={false}
       onAlbum={noop}
       onClose={noop}
     />
@@ -89,28 +86,7 @@ const SCREENS: Record<string, () => ReactElement> = {
       onAlbum={noop}
       onDelete={noop}
       onSave={noop}
-      canSave={false}
       said=""
-    />
-  ),
-  'Upload photos': () => (
-    <ChoosePhotosView
-      assets={[
-        {
-          id: 'A1',
-          mediaType: 'photo' as const,
-          creationTime: 0,
-          modificationTime: 0,
-          isFavorite: false,
-          isLivePhoto: false,
-          width: 4,
-          height: 3,
-          durationMs: null,
-        },
-      ]}
-      onBox={new Set()}
-      onUpload={async () => ({ uploaded: 0, skipped: 0, failed: 0, stoppedEarly: false })}
-      onClose={noop}
     />
   ),
   Backup: () => (
@@ -135,6 +111,15 @@ const SCREENS: Record<string, () => ReactElement> = {
   ),
 };
 
+/**
+ * A drag-only surface (the viewer's swipe down): it declines every touch
+ * start, so nothing can press it. Not a control.
+ */
+const dragOnly = (n: TestInstance) =>
+  typeof n.props.onStartShouldSetResponder === 'function' &&
+  typeof n.props.onMoveShouldSetResponder === 'function' &&
+  n.props.onStartShouldSetResponder({ nativeEvent: {}, touchHistory: {} }) === false;
+
 /** Host views that act on a press: what Pressable and Switch render. */
 function controls(root: TestInstance): TestInstance[] {
   return root.queryAll(
@@ -142,6 +127,7 @@ function controls(root: TestInstance): TestInstance[] {
       typeof n.type === 'string' &&
       // Hidden from VoiceOver on purpose (a sheet's scrim; Cancel closes it).
       !n.props.accessibilityElementsHidden &&
+      !dragOnly(n) &&
       (typeof n.props.onClick === 'function' ||
         typeof n.props.onResponderRelease === 'function' ||
         typeof n.props.onChange === 'function' ||

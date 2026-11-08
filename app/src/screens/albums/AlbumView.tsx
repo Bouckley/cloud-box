@@ -86,7 +86,6 @@ export function AlbumView({
   onAlbum,
   onDelete,
   onSave,
-  canSave,
   said,
 }: {
   scope: Scope;
@@ -101,8 +100,6 @@ export function AlbumView({
   /** Opens the delete sheet for the chosen photos. */
   onDelete: (items: ItemView[]) => void;
   onSave: (items: ItemView[]) => void;
-  /** Save shows only while a drive is plugged into the box. */
-  canSave: boolean;
   /** What just happened ("Moved to Family"). */
   said: string;
 }) {
@@ -212,7 +209,6 @@ export function AlbumView({
             scope.kind === 'album' ? MOVE_TO_ALBUM : ADD_TO_ALBUM,
             onAlbum,
             onDelete,
-            canSave,
             onSave,
           )}
           onDone={stop}

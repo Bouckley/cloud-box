@@ -15,7 +15,15 @@ export type ItemMeta = {
   favourite: boolean;
   thumbMime: string | null;
   previewMime: string | null;
+  /**
+   * Where it was taken (WGS 84 degrees), when the device knew. Left out when
+   * unknown, so records from before it existed are unchanged. Like every
+   * field here, the box only ever sees it encrypted.
+   */
+  place?: Place;
 };
+
+export type Place = { lat: number; lon: number };
 
 /** A collection's plaintext name. Encrypted with the collection key. */
 export type CollectionName = { v: 1; name: string; role: 'photos' | 'files' | null };
@@ -32,6 +40,15 @@ const orNull =
   (v: unknown): v is T | null =>
     v === null || check(v);
 const isString = (v: unknown): v is string => typeof v === 'string';
+/** A latitude and longitude in range. */
+export const isPlace = (v: unknown): v is Place =>
+  isObj(v) &&
+  typeof v.lat === 'number' &&
+  typeof v.lon === 'number' &&
+  Math.abs(v.lat) <= 90 &&
+  Math.abs(v.lon) <= 180 &&
+  // Exactly 0,0 is what some cameras write for "no GPS fix".
+  !(v.lat === 0 && v.lon === 0);
 
 /** Checks a decrypted value; anything of the wrong shape is null. Unknown keys are dropped. */
 export function parseMeta(v: unknown): ItemMeta | null {
@@ -62,6 +79,8 @@ export function parseMeta(v: unknown): ItemMeta | null {
     favourite: v.favourite as boolean,
     thumbMime: v.thumbMime as string | null,
     previewMime: v.previewMime as string | null,
+    // A malformed place is dropped; the photo itself is still good.
+    ...(isPlace(v.place) ? { place: { lat: v.place.lat, lon: v.place.lon } } : {}),
   };
 }
 

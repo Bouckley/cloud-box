@@ -11,6 +11,7 @@ appId: com.bouckley.cloudbox
 - assertVisible: 'Scan the code'
 
 - openLink: '${WRONG_PAIR_LINK}'
+- runFlow: _confirm-open.yaml
 - assertVisible: 'Type your box password'
 - tapOn:
     label: 'Password'
@@ -21,6 +22,7 @@ appId: com.bouckley.cloudbox
     timeout: 30000
 
 - openLink: '${PAIR_LINK}'
+- runFlow: _confirm-open.yaml
 - assertVisible: 'Type your box password'
 - tapOn:
     label: 'Password'
@@ -36,11 +38,20 @@ appId: com.bouckley.cloudbox
     visible: 'Back up all your photos'
     timeout: 60000
 - tapOn: 'Continue'
+# iOS shows the photo access prompt a moment after Continue.
+- extendedWaitUntil:
+    visible: 'Allow.*'
+    timeout: 5000
+    optional: true
 - runFlow:
     when:
       visible: 'Allow.*'
     commands:
       - tapOn: 'Allow.*'
+- extendedWaitUntil:
+    visible: 'Back up automatically?'
+    timeout: 30000
+- tapOn: 'Not now'
 - extendedWaitUntil:
     visible: 'Photos'
     timeout: 30000

@@ -20,8 +20,8 @@ export function setSharedRunner(r: BackupHandle | null) {
 
 async function onWifi(): Promise<boolean> {
   const Network = await import('expo-network');
-  const s = await Network.getNetworkStateAsync();
-  return s.type === Network.NetworkStateType.WIFI && s.isConnected === true;
+  const { homeNetwork } = await import('./network');
+  return homeNetwork(await Network.getNetworkStateAsync());
 }
 
 /**

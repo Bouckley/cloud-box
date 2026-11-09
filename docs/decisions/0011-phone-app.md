@@ -58,7 +58,8 @@ Several things the web never needed have to be decided.
   an index in SQLite (`assets`: asset id, modified time, dedupe hash, item
   id, state `pending | uploaded | never`, favourite, shared, last error).
   It uploads through `Library.upload` (so the dedupe lookup skips what the
-  box has), only on Wi-Fi and only when the box answers, on launch, on
+  box has), only on Wi-Fi (or a wired connection: never mobile data;
+  amended 2026-11-08, see below) and only when the box answers, on launch, on
   return to the foreground, and from `expo-background-task` (iOS chooses
   when; typically overnight while charging). iCloud originals are
   downloaded first. `never` marks a photo moved to Trash from the phone so
@@ -88,3 +89,12 @@ Several things the web never needed have to be decided.
   slow in the pilot.
 - A patched native dependency must be re-checked on every
   `react-native-libsodium` upgrade (the patch file pins the version).
+
+## Amendment 2026-11-08: wired counts as Wi-Fi
+
+"Only on Wi-Fi" is there to keep backup off mobile data. A wired
+connection (an iPhone on an Ethernet adapter) is not mobile data, so it now
+counts too (`app/src/backup/network.ts`). Mobile data, no connection, and an
+unknown network type still wait. Found when the iOS journeys (M3 Task 16)
+never backed up on the EAS simulator, whose network is probably wired; that
+cause is not yet confirmed by a passing run.

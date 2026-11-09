@@ -1,0 +1,11 @@
+# Run by ios-ci.sh after a failed group (not a journey): opens the Backup
+# page through the safety banner, so the failure output shows what the
+# backup is waiting for. Keeps the app's state.
+appId: com.bouckley.cloudbox
+---
+- launchApp
+- tapOn:
+    id: 'safety-banner'
+    optional: true
+- waitForAnimationToEnd:
+    timeout: 3000

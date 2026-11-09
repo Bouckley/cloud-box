@@ -45,3 +45,4 @@ app/expo-env.d.ts
 e2e-phone/fixtures/out*/
 *.tsbuildinfo
 app/modules/*/android/build/
+e2e-phone/maestro-out/

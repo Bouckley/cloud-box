@@ -9,6 +9,7 @@ appId: com.bouckley.cloudbox
 - launchApp:
     clearState: true
 - openLink: '${PAIR_LINK}'
+- runFlow: _confirm-open.yaml
 - assertVisible: 'Type your box password'
 - tapOn:
     label: 'Password'
@@ -18,6 +19,11 @@ appId: com.bouckley.cloudbox
     visible: 'Back up all your photos'
     timeout: 60000
 - tapOn: 'Continue'
+# iOS shows the photo access prompt a moment after Continue.
+- extendedWaitUntil:
+    visible: 'Allow.*'
+    timeout: 5000
+    optional: true
 - runFlow:
     when:
       visible: 'Allow.*'
@@ -31,7 +37,9 @@ appId: com.bouckley.cloudbox
     visible: 'Photos'
     timeout: 30000
 
-- tapOn: 'Backup'
+# The banner opens Backup (the tabs are Photos, Albums and Box).
+- tapOn:
+    id: 'safety-banner'
 - assertVisible: 'Automatic backup is off. Turn it on to back up new photos.'
 - tapOn:
     label: 'Back up automatically'

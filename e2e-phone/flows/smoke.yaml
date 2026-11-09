@@ -6,6 +6,7 @@ appId: com.bouckley.cloudbox
     clearState: true
 - assertVisible: 'Connect to your box'
 - openLink: 'cloudbox://e2e/vectors'
+- runFlow: _confirm-open.yaml
 - extendedWaitUntil:
     visible: 'Crypto vectors: all passed'
     timeout: 60000

@@ -1,0 +1,76 @@
+# Phone journeys on an iOS simulator (M3 Task 16). Uses the latest `e2e`
+# simulator build (`eas build -p ios --profile e2e`); run.ts starts a sim box
+# on the runner, seeds Photos and runs Maestro. Run by hand:
+#   cd app && eas workflow:run .eas/workflows/journeys-ios.yml
+name: iOS journeys
+
+on:
+  workflow_dispatch:
+    inputs:
+      only:
+        description: Run one group (smoke, j2, j3, j4, j5); empty runs all
+        type: string
+        required: false
+
+jobs:
+  get_build:
+    name: Latest e2e simulator build
+    type: get-build
+    params:
+      platform: ios
+      profile: e2e
+      simulator: true
+      wait_for_in_progress: true
+
+  journeys:
+    name: Journeys 2, 3, 4, 5
+    needs: [get_build]
+    runs_on: macos-medium
+    steps:
+      - uses: eas/checkout
+      - uses: eas/install_node_modules
+      - uses: eas/download_build
+        id: app
+        with:
+          build_id: ${{ needs.get_build.outputs.build_id }}
+          extensions: [app]
+      - name: Install Go
+        run: |
+          GO="$(sed -n 's/^go //p' ../box/go.mod)"
+          ARCH="$(uname -m | sed 's/x86_64/amd64/')"
+          mkdir -p "$HOME/goroot"
+          curl -fsSL "https://go.dev/dl/go${GO}.darwin-${ARCH}.tar.gz" | tar -xz -C "$HOME/goroot" --strip-components 1
+          echo "Go ${GO}: $("$HOME/goroot/bin/go" version)"
+      # The image's Node is older than the repo's (engines: >=24).
+      - name: Install Node 24
+        run: |
+          ARCH="$(uname -m | sed 's/x86_64/x64/')"
+          BASE="https://nodejs.org/dist/latest-v24.x"
+          TAR="$(curl -fsSL "$BASE/SHASUMS256.txt" | awk '{print $2}' | grep "darwin-${ARCH}.tar.gz$")"
+          mkdir -p "$HOME/node24"
+          curl -fsSL "$BASE/$TAR" | tar -xz -C "$HOME/node24" --strip-components 1
+          echo "Node: $("$HOME/node24/bin/node" -v)"
+      - name: Install Maestro
+        run: |
+          if ! command -v maestro >/dev/null && [ ! -x "$HOME/.maestro/bin/maestro" ]; then
+            curl -fsSL "https://get.maestro.mobile.dev" | bash
+          fi
+      # fixtures/gen.ts draws the photos in headless Chromium.
+      - name: Install Chromium for the photo fixtures
+        working_directory: ../e2e-phone
+        run: |
+          export PATH="$HOME/node24/bin:$PATH"
+          npx playwright install chromium
+      - name: Where the test output goes
+        id: out
+        run: set-output dir "$(cd ../e2e-phone && pwd)/maestro-out"
+      - name: Run the journeys
+        run: |
+          export PATH="$HOME/node24/bin:$HOME/goroot/bin:$HOME/.maestro/bin:$PATH"
+          ../e2e-phone/ios-ci.sh "${{ steps.app.outputs.artifact_path }}" "${{ inputs.only || '' }}"
+      - uses: eas/upload_artifact
+        if: ${{ always() }}
+        with:
+          type: other
+          name: maestro-output
+          path: ${{ steps.out.outputs.dir }}

@@ -28,7 +28,7 @@ appId: com.bouckley.cloudbox
     file: ../scripts/items.js
     env:
       JOBS_URL: '${JOBS_URL}'
-      LIVE: '2'
+      LIVE: '${2 + Number(EXTRA)}'
       TRASHED: '1'
 # Trash lives under Albums › More (Task 13), as on the web.
 - tapOn:

@@ -2,7 +2,7 @@ import { BoxError, type Unlocked } from '@cloudbox/core';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
-import { fakeUnlocked, renderWithBox } from '../../test/fakeBox.tsx';
+import { fakeUnlocked, PAIRING_INFO, renderWithBox } from '../../test/fakeBox.tsx';
 import { SetupScreen } from './Setup.tsx';
 
 const WORDS = Array.from({ length: 24 }, (_, i) => `w${i + 1}x`);
@@ -12,7 +12,12 @@ function fakeSetupBox() {
   const commit = vi.fn<(name: string) => Promise<Unlocked>>(async () => fakeUnlocked());
   const setPassword = vi.fn<(password: string) => Promise<void>>(async () => {});
   const prepareSetup = vi.fn(async () => ({ recoveryWords: [...WORDS], commit, setPassword }));
-  const info = vi.fn(async () => ({ setUp: false, setupOpen: true, version: 't' }));
+  const info = vi.fn(async () => ({
+    setUp: false,
+    setupOpen: true,
+    version: 't',
+    ...PAIRING_INFO,
+  }));
   return { commit, prepareSetup, info, setPassword };
 }
 
@@ -35,7 +40,12 @@ const shownWords = () =>
 describe('SetupScreen', () => {
   it('waits for the button press without a timer, then asks for a password', async () => {
     const box = fakeSetupBox();
-    box.info.mockResolvedValueOnce({ setUp: false, setupOpen: false, version: 't' });
+    box.info.mockResolvedValueOnce({
+      setUp: false,
+      setupOpen: false,
+      version: 't',
+      ...PAIRING_INFO,
+    });
     renderWithBox(box, '/setup', <SetupScreen pollMs={10} />);
     expect(
       await screen.findByText(/Press the power button on the front of your box/),
@@ -132,7 +142,12 @@ describe('SetupScreen', () => {
       );
       await user.type(input, WORDS[n - 1]!);
     }
-    box.info.mockResolvedValueOnce({ setUp: false, setupOpen: false, version: 't' });
+    box.info.mockResolvedValueOnce({
+      setUp: false,
+      setupOpen: false,
+      version: 't',
+      ...PAIRING_INFO,
+    });
     await user.click(screen.getByRole('button', { name: 'Finish setup' }));
     expect(
       await screen.findByText(/Press the power button on the front of your box once more/),

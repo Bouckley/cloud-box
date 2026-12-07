@@ -50,7 +50,7 @@ export interface paths {
     };
     /**
      * Whether the box is set up and whether setup is open
-     * @description Public, so a new browser knows whether to show setup or connect. `setupOpen` is true for 10 minutes after a short press of the power button while the box has no user. Errors: none beyond the default.
+     * @description Public, so a new browser knows whether to show setup or connect, and the Add a device QR can carry the box's addresses and certificate fingerprint (ADR 0011). `setupOpen` is true for 10 minutes after a short press of the power button while the box has no user. Errors: none beyond the default.
      */
     get: operations['getInfo'];
     put?: never;
@@ -579,6 +579,46 @@ export interface paths {
     patch?: never;
     trace?: never;
   };
+  '/v1/drives/external': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    /**
+     * The external drive plugged into the box, if any (ADR 0013)
+     * @description A drive the owner plugs in to copy items onto; never the box's own storage or backup. 404 `drive_missing` when none is plugged in.
+     */
+    get: operations['getExternalDrive'];
+    put?: never;
+    post?: never;
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
+  '/v1/drives/external/copy': {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    get?: never;
+    put?: never;
+    /**
+     * Copy items onto the external drive, still encrypted (ADR 0013)
+     * @description Writes each item's blobs (ciphertext, verified by SHA-256) and its encrypted record into `Cloud Box/` on the drive. Items that aren't the caller's, are in Trash or don't exist are skipped. Owner only. 404 `drive_missing` when no drive is plugged in.
+     */
+    post: operations['copyToExternalDrive'];
+    delete?: never;
+    options?: never;
+    head?: never;
+    patch?: never;
+    trace?: never;
+  };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -666,6 +706,10 @@ export interface components {
       setupOpen: boolean;
       /** @description boxd build version. */
       version: string;
+      /** @description SHA-256 of the DER certificate the box serves, lowercase hex. The pairing QR carries it and the phone app pins it (ADR 0011). */
+      certSha256: string;
+      /** @description Where the box can be reached on the home network, as `host:port`: every private IPv4 address of the box, then `cloudbox.local:<port>`. */
+      addresses: string[];
     };
     SetupRequest: {
       user: components['schemas']['NewUser'];
@@ -725,8 +769,11 @@ export interface components {
       keyEnc: components['schemas']['WrappedKey'];
       seq: number;
     };
-    /** @enum {string} */
-    BlobRole: 'original' | 'preview' | 'thumb';
+    /**
+     * @description `live` is the paired video of a Live Photo (ADR 0012): optional, and only on an item that also has an `original`.
+     * @enum {string}
+     */
+    BlobRole: 'original' | 'preview' | 'thumb' | 'live';
     NewItem: {
       id: components['schemas']['Id'];
       collectionId: components['schemas']['Id'];
@@ -737,6 +784,8 @@ export interface components {
         original: components['schemas']['Id'];
         preview?: components['schemas']['Id'];
         thumb?: components['schemas']['Id'];
+        /** @description The paired video of a Live Photo (ADR 0012). */
+        live?: components['schemas']['Id'];
       };
     };
     Item: {
@@ -797,6 +846,12 @@ export interface components {
       }[];
       lastCopyAt: components['schemas']['NullableTimestamp'];
       warnings: components['schemas']['Error'][];
+    };
+    ExternalDrive: {
+      /** @description The drive's model as it reports it, for example `SanDisk Extreme`. */
+      model: string;
+      sizeBytes: number;
+      freeBytes: number;
     };
   };
   responses: {
@@ -1658,6 +1713,57 @@ export interface operations {
         };
         content: {
           'application/json': components['schemas']['Status'];
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  getExternalDrive: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody?: never;
+    responses: {
+      /** @description The drive. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': components['schemas']['ExternalDrive'];
+        };
+      };
+      default: components['responses']['Error'];
+    };
+  };
+  copyToExternalDrive: {
+    parameters: {
+      query?: never;
+      header?: never;
+      path?: never;
+      cookie?: never;
+    };
+    requestBody: {
+      content: {
+        'application/json': {
+          itemIds: components['schemas']['Id'][];
+        };
+      };
+    };
+    responses: {
+      /** @description How many were copied. */
+      200: {
+        headers: {
+          [name: string]: unknown;
+        };
+        content: {
+          'application/json': {
+            copied: number;
+            skipped: number;
+          };
         };
       };
       default: components['responses']['Error'];

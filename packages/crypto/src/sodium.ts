@@ -1,5 +1,10 @@
+// The web and Node binding. On the phone, Metro is pointed at
+// sodium.native.ts instead (ADR 0011); both export the same names.
 import sodium from 'libsodium-wrappers-sumo';
 import { CryptoError } from './errors.ts';
+
+export { isZero, requireAd, requireKey, requireLength } from './sodium-checks.ts';
+export { SODIUM_FUNCTIONS } from './sodium-names.ts';
 
 let isReady = false;
 
@@ -13,26 +18,4 @@ export async function ready(): Promise<void> {
 export function lib(): typeof sodium {
   if (!isReady) throw new CryptoError('not_ready');
   return sodium;
-}
-
-export function requireLength(bytes: Uint8Array, length: number): void {
-  if (!(bytes instanceof Uint8Array) || bytes.length !== length) {
-    throw new CryptoError('invalid_input');
-  }
-}
-
-/** Associated data names what a ciphertext belongs to (ADR 0002); it must not be empty. */
-export function requireAd(ad: Uint8Array): void {
-  if (!(ad instanceof Uint8Array) || ad.length === 0) {
-    throw new CryptoError('invalid_input');
-  }
-}
-
-/**
- * A key that encrypts must not be all zeros: a wiped key (zero-filled on
- * lock) would otherwise produce ciphertext anyone can open.
- */
-export function requireKey(key: Uint8Array, length: number): void {
-  requireLength(key, length);
-  if (lib().is_zero(key)) throw new CryptoError('invalid_input');
 }

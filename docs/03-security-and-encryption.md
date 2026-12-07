@@ -59,10 +59,18 @@ Recovery key (24 words) ───┤
   A browser's is a non-extractable WebCrypto key in IndexedDB; it is the only
   thing the web app keeps. The master key lives in memory and every page load
   asks for the password again ([ADR 0005](decisions/0005-web-app-and-recovery.md)).
+- A paired phone keeps its device key and the master key in the iOS
+  Keychain (`AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY`: this phone only, not in
+  backups), so the overnight backup can run. The password is typed once, at
+  pairing; the app opens with no Face ID prompt (owner's choice). A revoked
+  phone wipes both ([ADR 0011](decisions/0011-phone-app.md)).
 - Sharing an album wraps its collection key to each member's X25519 public key.
 - Removing a member rotates the collection key for new items.
 
 ## What the box can see
+
+Item metadata (date taken, place as `lat`/`lon`, size, kind) is encrypted
+on the device like everything else ([ADR 0016](decisions/0016-places-and-live-playback.md)).
 
 | Box can see | Box can't see |
 |-------------|---------------|
@@ -74,12 +82,36 @@ Recovery key (24 words) ───┤
 ## Transport
 
 - HTTPS on the home network with a self-signed certificate.
-- The pairing QR code carries the certificate fingerprint; apps pin it, so
-  no certificate warnings and no man-in-the-middle (phone app, M3).
+- The pairing QR code is `cloudbox://pair?v=1&a=<host:port,…>&f=<certSha256>&c=<code>`:
+  the box's addresses, its certificate fingerprint and a single-use pairing
+  code. The phone pins the fingerprint (`cloudbox-native`): a different
+  certificate is a network failure, never a fallback to normal trust, and
+  is refused before the code is sent.
 - Browsers cannot pin it, so the web app shows a certificate warning once.
   Real certificates need a domain (M8). The web app is served by the box
   itself with a strict Content Security Policy.
 - Later, the relay forwards this same encrypted connection and sees nothing.
+
+## The phone
+
+- **Nothing decrypted is kept on disk.** The phone stores only its backup
+  index (asset ids, item ids, keyed hashes and flags; no names, dates or
+  places). Thumbnails, previews and place names stay in memory and go when
+  the phone locks or is removed.
+- **Temporary copies, deleted after use** (scope ruling S4's exceptions):
+  | Copy | Folder | Deleted |
+  |------|--------|---------|
+  | Original being backed up | the app's temporary files | after the upload |
+  | Photo chosen with Upload (ADR 0015) | `Caches/ImagePicker` | after its upload, and any left over before the next pick |
+  | Photo being saved to this iPhone (ADR 0013) | `Caches/cloudbox-save` | once Photos has it, and on every run |
+  | Live Photo clip playing (ADR 0016) | `Caches/cloudbox-live` | when the hold ends, the clip ends or the photo is left; the folder is cleared as the viewer opens and closes |
+- **Place names come from Apple.** To show "Brighton, United Kingdom" the
+  phone sends the on-screen photo's coordinates to Apple's geocoder (owner's
+  choice over showing coordinates, ADR 0016). No location permission is
+  asked: these are the photo's coordinates, not the phone's.
+- **Patched native code.** `react-native-libsodium` (ADR 0011) and
+  `expo-image-picker` (Live Photos, ADR 0016) carry pnpm patches pinned to
+  their versions; re-check both on every upgrade.
 
 ## Recovery
 
@@ -104,7 +136,7 @@ Recovery key (24 words) ───┤
 |--------|---------|
 | Box stolen | Blobs and metadata encrypted; disks also encrypted at rest (LUKS) later |
 | Someone on home Wi-Fi | Pinned TLS, device-key login, rate limits |
-| Lost phone | Revoke the device from another device; app has biometric lock. If a thief revokes your other devices first, the recovery key resets all devices (ADR 0004, ADR 0005) |
+| Lost phone | Revoke the device from another device (Box › Devices); the phone then wipes its keys when it next reaches the box. No biometric lock (owner's choice, ADR 0011): the iPhone's passcode guards the app. If a thief revokes your other devices first, the recovery key resets all devices (ADR 0004, ADR 0005) |
 | Malicious update | Updates signed with an offline key; box verifies before installing |
 | Company compelled to hand over data | Company never holds keys or data |
 

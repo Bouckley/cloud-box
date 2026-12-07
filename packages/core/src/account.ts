@@ -44,6 +44,8 @@ import {
 
 export type BoxInfo = components['schemas']['BoxInfo'];
 export type Status = components['schemas']['Status'];
+/** A drive plugged into the box to copy onto (ADR 0013). */
+export type ExternalDrive = components['schemas']['ExternalDrive'];
 type Account = components['schemas']['Account'];
 
 /** The user's keys, in memory only while unlocked. */
@@ -70,6 +72,13 @@ export type Unlocked = {
   revokeDevice(id: string): Promise<void>;
   createPairingCode(): Promise<{ code: string; expiresAt: Date }>;
   status(): Promise<Status>;
+  /** The drive plugged into the box to copy onto, or null if there is none (ADR 0013). */
+  externalDrive(): Promise<ExternalDrive | null>;
+  /**
+   * Copies items onto that drive, still encrypted (the box never has the
+   * keys). Items in Trash or unknown are skipped. Owner only.
+   */
+  copyToExternalDrive(itemIds: string[]): Promise<{ copied: number; skipped: number }>;
   /** Wipes the keys from memory and ends the session. */
   lock(): void;
 };
@@ -89,6 +98,10 @@ export type PreparedSetup = {
 
 export type LoginResult = 'ok' | 'not_paired' | 'revoked';
 
+/** Where Platform.secrets keeps the master key (base64), phone only (ADR 0011). */
+const MASTER_SECRET = 'master';
+const MASTER_BYTES = 32;
+
 /** A connection to one box from this device. */
 export class Box {
   readonly #platform: Platform;
@@ -106,7 +119,11 @@ export class Box {
 
   private constructor(baseUrl: string, platform: Platform) {
     this.#platform = platform;
-    this.#device = new DeviceKeys(platform.store);
+    // With a secrets store (the phone's Keychain) the device key lives there too.
+    this.#device = new DeviceKeys(
+      platform.secrets ?? platform.store,
+      platform.deviceKeys ?? 'webcrypto',
+    );
     this.#public = createBoxClient(baseUrl, guardedFetch(platform.fetch));
     this.#api = createBoxClient(
       baseUrl,
@@ -151,6 +168,7 @@ export class Box {
       });
       if (ch.response.status === 401) {
         this.#token = null;
+        await this.#platform.secrets?.delete(MASTER_SECRET);
         await this.#device.clear();
         return 'revoked';
       }
@@ -323,9 +341,15 @@ export class Box {
         body: { code, device: { id: rec.deviceId, signPublicKey: b64(rec.publicKey) } },
       }),
     );
-    await this.#device.save(rec);
+    await this.#adopt(rec);
     await this.#device.setPendingName(deviceName);
     this.#token = null;
+  }
+
+  /** Saves a new device record; any master remembered for an earlier pairing goes. */
+  async #adopt(rec: DeviceRecord): Promise<void> {
+    await this.#platform.secrets?.delete(MASTER_SECRET);
+    await this.#device.save(rec);
   }
 
   /**
@@ -366,7 +390,7 @@ export class Box {
       must(res);
       break;
     }
-    await this.#device.save(rec);
+    await this.#adopt(rec);
     await this.#device.setPendingName(deviceName);
     this.#token = null;
     return this.unlockWithRecovery(words, newPassword);
@@ -394,11 +418,81 @@ export class Box {
     return rec.deviceId;
   }
 
-  /** Logs in again as owner, now that the master key is here (ADR 0010). */
+  /**
+   * Logs in again as owner, now that the master key is here (ADR 0010). On
+   * a platform with secrets (the phone) the master key is then remembered,
+   * so resume() can open without the password (ADR 0011).
+   */
   async #becomeOwner(master: Uint8Array): Promise<void> {
     this.#owner = ownerSigningKeyPair(master);
     this.#token = null;
     await this.#requireLogin();
+    await this.#platform.secrets?.set(MASTER_SECRET, b64(master));
+  }
+
+  /**
+   * Opens without the password using the remembered master key (phone only).
+   * Null when there is nothing to resume: no secrets store (the web), not
+   * paired, or never unlocked here. When the box no longer knows this device,
+   * both keys are wiped and it throws ClientError('revoked').
+   */
+  async resume(): Promise<Unlocked | null> {
+    const secrets = this.#platform.secrets;
+    if (!secrets) return null;
+    await ready();
+    if (!(await this.#device.load())) return null;
+    const stored = await secrets.get(MASTER_SECRET);
+    if (typeof stored !== 'string') return null;
+    let master: Uint8Array;
+    try {
+      master = fromB64(stored);
+    } catch {
+      master = new Uint8Array(0);
+    }
+    if (master.length !== MASTER_BYTES) {
+      // Damaged: forget it; the password brings it back.
+      master.fill(0);
+      await secrets.delete(MASTER_SECRET);
+      return null;
+    }
+    try {
+      const { account, deviceId } = await this.#account();
+      // A master from another account or an earlier pairing cannot open
+      // this account's identity key: forget it, so the next launch asks
+      // for the password instead of failing every time.
+      try {
+        unwrapKey(master, fromB64(account.identityKeyEnc), ad.identityKey(account.id)).fill(0);
+      } catch (e) {
+        if (!(e instanceof CryptoError)) throw e;
+        master.fill(0);
+        await secrets.delete(MASTER_SECRET);
+        return null;
+      }
+      return await this.#finishUnlock(account, deviceId, master);
+    } catch (e) {
+      master.fill(0);
+      this.#owner?.privateKey.fill(0);
+      this.#owner = null;
+      throw e;
+    }
+  }
+
+  /**
+   * Forgets this device: its key and the remembered master key are deleted
+   * and the session ends. Pairing again is the way back.
+   */
+  async forget(): Promise<void> {
+    this.#owner?.privateKey.fill(0);
+    this.#owner = null;
+    const token = this.#token;
+    this.#token = null;
+    if (token !== null) {
+      void this.#public
+        .DELETE('/v1/auth/session', { headers: { Authorization: `Bearer ${token}` } })
+        .catch(() => {});
+    }
+    await this.#platform.secrets?.delete(MASTER_SECRET);
+    await this.#device.clear();
   }
 
   async #finishUnlock(account: Account, deviceId: string, master: Uint8Array): Promise<Unlocked> {
@@ -482,6 +576,29 @@ export class Box {
       async status() {
         open();
         return must(await api.GET('/v1/status'));
+      },
+      async externalDrive() {
+        open();
+        try {
+          return must(await api.GET('/v1/drives/external'));
+        } catch (e) {
+          if (e instanceof BoxError && e.code === 'drive_missing') return null;
+          throw e;
+        }
+      },
+      async copyToExternalDrive(itemIds) {
+        open();
+        const total = { copied: 0, skipped: 0 };
+        for (let i = 0; i < itemIds.length; i += 1000) {
+          const r = must(
+            await api.POST('/v1/drives/external/copy', {
+              body: { itemIds: itemIds.slice(i, i + 1000) },
+            }),
+          );
+          total.copied += r.copied;
+          total.skipped += r.skipped;
+        }
+        return total;
       },
       lock: () => {
         locked = true;

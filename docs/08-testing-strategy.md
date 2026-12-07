@@ -15,7 +15,8 @@ Nothing moves to the next stage until its gate passes.
 | Integration | `box/internal/server/integration_test.go` (`-tags sim`) over real HTTPS | Full upload → verify → replicate → status, pairing and revoke, Trash and purge, storage full |
 | Fault injection | Sim API + `kill -9` | Disk full, backup drive unplugged, crash mid-upload, network drop, clock jump |
 | Web end-to-end | Playwright + `@axe-core/playwright` (`make test-e2e`, live since M2; Chromium only until the M5 gate adds Firefox and WebKit) | Journeys 1, 3 (web form), 4 and 8, recovery reset, Photos, Albums, Files, Box and backup paused; WCAG 2.2 AA (axe), 200% text at 320 px and the CSP on every screen |
-| Phone end-to-end | Maestro on the Android emulator | Pairing, auto backup, safe delete, free up space |
+| Phone unit and screen | Jest (`make test-app`); `a11y.test.tsx` renders every screen with fixtures | Backup runner and index, pairing, viewer, upload, save, places, Live playback; every control has a role, a label and a 48 pt target (journey 10 on the phone) |
+| Phone end-to-end | Maestro (`e2e-phone/`): on an iOS simulator through EAS Workflows (`app/.eas/workflows/journeys-ios.yml`, `e2e-phone/ios-ci.sh`), the Android emulator only on request (`make test-phone`) | Smoke (crypto vectors on the device), pairing, pinning, journeys 2, 3, 4 and 5. `run.ts` starts a sim box on the runner, seeds the photo library and answers the flows' job calls. Each group gets a freshly erased simulator. A real iPhone checklist stands in when EAS can't run them |
 | arm64 | Docker + QEMU (`make test-arm64`) | Box tests on linux/arm64, without `-race` (too slow under emulation); `-race` on arm64 runs on the Pi in M5 |
 | On-device soak | Real Pi, 72 h | Memory, temperature, upload of a full phone library, power cut |
 
@@ -31,7 +32,7 @@ Nothing moves to the next stage until its gate passes.
 7. Fill the main drive: uploads stop with a plain-language message; nothing is lost.
 8. Forgot password: recover with the recovery key.
 9. Revoke a lost phone; it can no longer sync.
-10. Simple mode: every screen passes axe and works at 200% text size.
+10. Every screen passes axe (web) or the per-screen a11y test (phone) and works at the largest text size (web: 200% at 320 px in Playwright; phone: the largest iOS text size, checked by hand on the iPhone). (Was "Simple mode"; ADR 0014.)
 
 ## Gates
 

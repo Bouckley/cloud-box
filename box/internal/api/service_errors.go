@@ -7,6 +7,7 @@ import (
 
 	"github.com/Bouckley/cloud-box/box/internal/auth"
 	"github.com/Bouckley/cloud-box/box/internal/blobs"
+	"github.com/Bouckley/cloud-box/box/internal/hal"
 	"github.com/Bouckley/cloud-box/box/internal/library"
 	"github.com/Bouckley/cloud-box/box/internal/store"
 	"github.com/Bouckley/cloud-box/box/internal/trash"
@@ -22,6 +23,12 @@ func (h *handlers) serviceError(w http.ResponseWriter, r *http.Request, err erro
 		badRequest(w, strings.TrimPrefix(err.Error(), auth.ErrInvalid.Error()+": "))
 	case errors.Is(err, store.ErrNotFound):
 		notFound(w, r)
+	case errors.Is(err, hal.ErrDriveMissing):
+		writeError(w, http.StatusNotFound, apiError{
+			Code:    "drive_missing",
+			Message: "No drive is plugged into the box.",
+			Action:  "Plug the drive into a USB port on the box, then try again.",
+		})
 	case errors.Is(err, store.ErrIDTaken):
 		writeError(w, http.StatusConflict, apiError{
 			Code:    "id_taken",

@@ -224,6 +224,14 @@
         "thumb"
       ],
       "ad": "cloudbox/v1/item/00112233445566778899aabbccddeeff/thumb"
+    },
+    {
+      "fn": "itemBlob",
+      "args": [
+        "00112233445566778899aabbccddeeff",
+        "live"
+      ],
+      "ad": "cloudbox/v1/item/00112233445566778899aabbccddeeff/live"
     }
   ],
   "authMessage": [

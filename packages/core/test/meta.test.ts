@@ -41,6 +41,33 @@ describe('item metadata', () => {
     expect(decodeMeta(key, id, new Uint8Array(5))).toBeNull();
   });
 
+  it('a place (where it was taken) round trips; none is left out', () => {
+    const key = randomKey();
+    const id = newId();
+    const m = { ...meta('IMG_0002.heic'), place: { lat: 50.8225, lon: -0.1372 } };
+    expect(decodeMeta(key, id, encodeMeta(key, id, m))).toEqual(m);
+    // Records from before places existed read back with no place key at all.
+    expect(parseMeta(meta('a.jpg'))).not.toHaveProperty('place');
+  });
+
+  it('a malformed place is dropped, the rest of the photo kept', () => {
+    for (const place of [
+      { lat: 91, lon: 0 },
+      { lat: 0, lon: -181 },
+      { lat: '50', lon: 0 },
+      { lat: Number.NaN, lon: 0 },
+      [50, 0],
+      'Brighton',
+      // Exactly 0,0 is what some cameras write for "no GPS fix".
+      { lat: 0, lon: 0 },
+    ]) {
+      const m = parseMeta({ ...meta('a.jpg'), place });
+      expect(m?.name).toBe('a.jpg');
+      expect(m).not.toHaveProperty('place');
+    }
+    expect(parseMeta({ ...meta('a.jpg'), place: null })).not.toHaveProperty('place');
+  });
+
   it('collection names', () => {
     const key = randomKey();
     const id = newId();

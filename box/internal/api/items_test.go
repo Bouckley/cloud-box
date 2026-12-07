@@ -210,3 +210,23 @@ func (e *env) otherUsersItem() string {
 	}
 	return it.ID
 }
+
+// A Live Photo is one item: the still as `original` plus its video as `live`
+// (ADR 0012). `live` alone is refused.
+func TestItemWithLiveBlob(t *testing.T) {
+	e := newEnv(t)
+	o := e.setUpOwner()
+	album := e.createCollection(o.token, newCollectionBody("album", nil))
+	still, motion := e.uploadBlob(o.token, randBytes(300)), e.uploadBlob(o.token, randBytes(900))
+	it := e.createItem(o.token, newItemBody(album.ID, map[string]string{"original": still, "live": motion}))
+	roles := map[string]string{}
+	for _, b := range it.Blobs {
+		roles[b.Role] = b.BlobID
+	}
+	if roles["original"] != still || roles["live"] != motion || len(roles) != 2 {
+		t.Errorf("blobs = %+v", it.Blobs)
+	}
+	assertCode(t, e.call(http.MethodPost, "/v1/items", o.token,
+		newItemBody(album.ID, map[string]string{"live": e.uploadBlob(o.token, randBytes(901))})),
+		http.StatusBadRequest, "invalid_request")
+}

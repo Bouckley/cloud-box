@@ -3,6 +3,7 @@ module github.com/Bouckley/cloud-box/box
 go 1.27.3
 
 require (
+	github.com/warthog618/go-gpiocdev v0.10.0
 	golang.org/x/sys v0.49.0
 	modernc.org/sqlite v1.61.1
 	pgregory.net/rapid v1.3.0

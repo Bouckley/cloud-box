@@ -12,7 +12,7 @@ import {
   type BlobRole,
 } from '@cloudbox/crypto';
 import { BoxError, ClientError } from './errors.ts';
-import { encodeMeta, parseMeta, type ItemMeta } from './meta.ts';
+import { encodeMeta, isPlace, parseMeta, type ItemMeta, type Place } from './meta.ts';
 import { b64, must, type AuthedClient } from './transport.ts';
 
 /** A file to upload. The web wraps a File; tests wrap bytes. */
@@ -29,6 +29,8 @@ export type MediaInfo = {
   width: number | null;
   height: number | null;
   durationMs: number | null;
+  /** Where it was taken, when the device knows (ItemMeta.place). */
+  place?: Place | null;
   thumb?: { bytes: Uint8Array; mime: string };
   preview?: { bytes: Uint8Array; mime: string };
 };
@@ -41,7 +43,18 @@ export const noMedia: MediaAdapter = {
 };
 
 export type UploadResult =
-  { kind: 'uploaded'; itemId: string } | { kind: 'duplicate'; itemId: string; trashed: boolean };
+  | { kind: 'uploaded'; itemId: string }
+  | {
+      kind: 'duplicate';
+      itemId: string;
+      trashed: boolean;
+      /**
+       * Set when a Live Photo's video was given but the box already had the
+       * still (from the web, say): the video was not stored, so the photo is
+       * not fully backed up and must not be removed from the phone (ADR 0012).
+       */
+      missingLive?: true;
+    };
 
 export type UploadOptions = {
   /** Encrypted bytes of the original sent so far, and in all. */
@@ -50,6 +63,13 @@ export type UploadOptions = {
   signal?: AbortSignal;
   /** For tests: replaces the wait between retries. */
   sleep?(ms: number): Promise<void>;
+  /**
+   * The paired video of a Live Photo (ADR 0012): stored in the same item as
+   * the `live` blob. The item's dedupe hash and metadata are the still's.
+   */
+  live?: SourceFile;
+  /** Marks the new item a favourite (the phone carries Favourites over). */
+  favourite?: boolean;
 };
 
 export type UploadContext = {
@@ -270,6 +290,24 @@ async function smallBlob(
   return up.complete();
 }
 
+/** Encrypts a whole file into one blob as it streams up; returns the blob id. */
+async function streamBlob(
+  api: AuthedClient,
+  o: UploadOptions & Step,
+  fileKey: Uint8Array,
+  itemId: string,
+  role: BlobRole,
+  f: SourceFile,
+  onSent: (sent: number) => void,
+): Promise<string> {
+  const enc = createFileEncryptor(fileKey, ad.itemBlob(itemId, role));
+  const up = await BlobUpload.start(api, o, ciphertextSize(f.size));
+  const progress = () => onSent(up.sent);
+  await up.write(enc.header, progress);
+  for await (const c of chunks(f, o)) await up.write(enc.push(c.bytes, c.last), progress);
+  return up.complete();
+}
+
 /**
  * The upload pipeline (ADR 0005): dedupe pass and lookup, then encrypt and
  * stream the original in parts (hash at complete), then the thumb and
@@ -285,11 +323,15 @@ export async function uploadFile(
   const o: UploadOptions & Step = { ...options, alive: ctx.alive };
   checkAbort(o);
   if (!Number.isSafeInteger(f.size) || f.size < 0) throw changed();
+  const live = options.live;
+  if (live && (!Number.isSafeInteger(live.size) || live.size < 0)) throw changed();
+  const withLive = (r: UploadResult): UploadResult =>
+    live && r.kind === 'duplicate' ? { ...r, missingLive: true } : r;
 
   const dedupeHash = await dedupePass(f, ctx.dedupeKey, o);
   checkAbort(o);
   const dup = await lookup(api, dedupeHash, o);
-  if (dup) return dup;
+  if (dup) return withLive(dup);
 
   const info = await describe(media, f);
   const itemId = newId();
@@ -297,10 +339,12 @@ export async function uploadFile(
   try {
     // The original, streamed. The file is hashed again as it is read so a
     // file that changed since the dedupe pass is not stored under the old hash.
-    const total = ciphertextSize(f.size);
+    // Progress covers the original and, for a Live Photo, its video.
+    const originalBytes = ciphertextSize(f.size);
+    const total = originalBytes + (live ? ciphertextSize(live.size) : 0);
     const enc = createFileEncryptor(fileKey, ad.itemBlob(itemId, 'original'));
     const again = createDedupeHasher(ctx.dedupeKey);
-    const up = await BlobUpload.start(api, o, total);
+    const up = await BlobUpload.start(api, o, originalBytes);
     const progress = () => o.onProgress?.(up.sent, total);
     await up.write(enc.header, progress);
     for await (const c of chunks(f, o)) {
@@ -308,9 +352,14 @@ export async function uploadFile(
       await up.write(enc.push(c.bytes, c.last), progress);
     }
     if (again.digest() !== dedupeHash) throw changed();
-    const blobs: { original: string; thumb?: string; preview?: string } = {
+    const blobs: { original: string; thumb?: string; preview?: string; live?: string } = {
       original: await up.complete(),
     };
+    if (live) {
+      blobs.live = await streamBlob(api, o, fileKey, itemId, 'live', live, (sent) =>
+        o.onProgress?.(originalBytes + sent, total),
+      );
+    }
 
     if (info.thumb)
       blobs.thumb = await smallBlob(api, o, fileKey, itemId, 'thumb', info.thumb.bytes);
@@ -328,9 +377,10 @@ export async function uploadFile(
       width: count(info.width),
       height: count(info.height),
       durationMs: count(info.durationMs),
-      favourite: false,
+      favourite: options.favourite === true,
       thumbMime: blobs.thumb ? info.thumb!.mime : null,
       previewMime: blobs.preview ? info.preview!.mime : null,
+      ...(isPlace(info.place) ? { place: { lat: info.place.lat, lon: info.place.lon } } : {}),
     };
     // Never store metadata this app could not read back.
     if (!parseMeta(meta)) throw new Error('Could not describe this file.');
@@ -360,7 +410,7 @@ export async function uploadFile(
       // Another device stored the same file meanwhile.
       if (e instanceof BoxError && e.code === 'already_stored') {
         const hit = await lookup(api, dedupeHash, o);
-        if (hit) return hit;
+        if (hit) return withLive(hit);
       }
       throw e;
     });

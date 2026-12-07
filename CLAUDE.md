@@ -31,7 +31,12 @@ make test-e2e       # Playwright web tests (includes axe accessibility checks)
 make web            # build the web app into box/web/dist (boxd embeds it)
 make test-arm64     # run the box test suite under linux/arm64 emulation
 make build-pi       # cross-compile the box for the Pi
-cd app && npx expo start   # phone app
+make pi-bundle      # box + Pi install files → dist/cloudbox-pi.tar.gz (docs/09)
+make test-app       # phone app unit tests (Jest; also part of make test)
+cd app && npx expo start   # phone app: JS from Metro into the EAS dev build on the iPhone
+cd app && eas build -p ios --profile development   # new dev build (only after native changes)
+cd app && eas workflow:run .eas/workflows/journeys-ios.yml   # iOS journeys on EAS (uses CI minutes)
+make test-phone     # Maestro journeys on the Android emulator (only when the owner asks)
 ```
 
 ## How to work

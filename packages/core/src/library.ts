@@ -386,6 +386,14 @@ export class Library {
         o,
       );
       if (r.kind === 'uploaded') await this.sync();
+      if (r.kind === 'duplicate' && r.missingLive) {
+        // The box had the still; if its item already has the video too, the
+        // Live Photo is whole and nothing is missing.
+        await this.sync();
+        if (this.#snapshot.items.get(r.itemId)?.blobs.live) {
+          return { kind: 'duplicate', itemId: r.itemId, trashed: r.trashed };
+        }
+      }
       return r;
     } catch (e) {
       // Locked meanwhile: the step in flight may have failed only because

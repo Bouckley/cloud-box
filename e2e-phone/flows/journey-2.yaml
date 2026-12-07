@@ -1,0 +1,64 @@
+# Journey 2 on the phone (Task 9): every photo on the phone is backed up and
+# safe. run.ts --seed 500 puts 500 photos in the library. Full mode starts
+# with automatic backup off; turning it on backs up while the app is open.
+# The box then copies to its backup drive (JOBS_URL/replicate), and Photos'
+# banner says all are safe after a pull to refresh. Needs the Backup page
+# (Task 12) and the banner (Task 10); runs in Task 16 on the iOS simulator.
+appId: com.bouckley.cloudbox
+---
+- launchApp:
+    clearState: true
+- openLink: '${PAIR_LINK}'
+- runFlow: _confirm-open.yaml
+- assertVisible: 'Type your box password'
+- tapOn:
+    id: 'pair-password'
+- inputText: '${PASSWORD}'
+- tapOn: 'Connect'
+- extendedWaitUntil:
+    visible: 'Back up all your photos'
+    timeout: 60000
+- tapOn: 'Continue'
+# iOS shows the photo access prompt a moment after Continue.
+- extendedWaitUntil:
+    visible: 'Allow.*'
+    timeout: 5000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Allow.*'
+    commands:
+      - tapOn: 'Allow.*'
+- extendedWaitUntil:
+    visible: 'Back up automatically?'
+    timeout: 30000
+- tapOn: 'Not now'
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 30000
+
+# The banner opens Backup (the tabs are Photos, Albums and Box).
+- tapOn:
+    id: 'safety-banner'
+- assertVisible: 'Automatic backup is off. Turn it on to back up new photos.'
+- tapOn:
+    id: 'auto-backup-switch'
+- extendedWaitUntil:
+    visible: 'All photos on this iPhone are backed up'
+    timeout: 900000
+
+- runScript:
+    file: ../scripts/replicate.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+# Backup is a page over the tabs: close it to get back to Photos.
+- tapOn:
+    text: 'Back'
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 10000
+- swipe:
+    direction: DOWN
+- extendedWaitUntil:
+    visible: 'All ${500 + Number(EXTRA)} photos are safe.*'
+    timeout: 60000

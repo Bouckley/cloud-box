@@ -1,5 +1,6 @@
 // Package sim simulates the box's hardware on a laptop. The main drive is the
-// data directory; the backup drive is <data>/sim-backup. Tests and the
+// data directory; the backup drive is <data>/sim-backup; an external drive,
+// when plugged in, is <data>/sim-external. Tests and the
 // /dev/sim API (built with -tags sim) drive failure cases through it.
 package sim
 
@@ -15,24 +16,27 @@ import (
 )
 
 const (
-	mainSize    uint64 = 1_000_000_000_000 // 1 TB
-	backupSize  uint64 = 2_000_000_000_000 // 2 TB
-	defaultFill        = 10
-	pressBuffer        = 8
+	mainSize     uint64 = 1_000_000_000_000 // 1 TB
+	backupSize   uint64 = 2_000_000_000_000 // 2 TB
+	externalSize uint64 = 500_000_000_000   // 500 GB
+	defaultFill         = 10
+	pressBuffer         = 8
 )
 
 // Sim is the simulated hardware. It is safe for concurrent use.
 type Sim struct {
-	dataDir    string
-	backupPath string
-	presses    chan hal.PressEvent
-	modules    chan hal.ModuleEvent
+	dataDir      string
+	backupPath   string
+	externalPath string
+	presses      chan hal.PressEvent
+	modules      chan hal.ModuleEvent
 
-	mu            sync.Mutex
-	light         hal.LightState
-	backupPresent bool
-	fill          map[string]int
-	offset        time.Duration
+	mu              sync.Mutex
+	light           hal.LightState
+	backupPresent   bool
+	externalPresent bool
+	fill            map[string]int
+	offset          time.Duration
 }
 
 // New returns a simulator rooted at dataDir. It creates the backup folder.
@@ -40,10 +44,13 @@ func New(dataDir string) *Sim {
 	s := &Sim{
 		dataDir:       dataDir,
 		backupPath:    filepath.Join(dataDir, "sim-backup"),
+		externalPath:  filepath.Join(dataDir, "sim-external"),
 		presses:       make(chan hal.PressEvent, pressBuffer),
 		modules:       make(chan hal.ModuleEvent),
 		backupPresent: true,
-		fill:          map[string]int{hal.RoleMain: defaultFill, hal.RoleBackup: defaultFill},
+		fill: map[string]int{
+			hal.RoleMain: defaultFill, hal.RoleBackup: defaultFill, hal.RoleExternal: defaultFill,
+		},
 	}
 	_ = os.MkdirAll(s.backupPath, 0o700)
 	return s
@@ -86,9 +93,19 @@ func (s *Sim) SetBackupPresent(present bool) {
 	}
 }
 
+// SetExternalPresent plugs in or unplugs an external drive (ADR 0013).
+func (s *Sim) SetExternalPresent(present bool) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.externalPresent = present
+	if present {
+		_ = os.MkdirAll(s.externalPath, 0o700)
+	}
+}
+
 // SetFill sets how full a drive is, in percent (0–100).
 func (s *Sim) SetFill(role string, percent int) error {
-	if role != hal.RoleMain && role != hal.RoleBackup {
+	if role != hal.RoleMain && role != hal.RoleBackup && role != hal.RoleExternal {
 		return fmt.Errorf("unknown drive role %q", role)
 	}
 	if percent < 0 || percent > 100 {
@@ -141,6 +158,11 @@ func (d *drives) List(context.Context) ([]hal.Drive, error) {
 	list := []hal.Drive{d.drive(hal.RoleMain, "sim-main", d.dataDir, mainSize)}
 	if d.backupPresent {
 		list = append(list, d.drive(hal.RoleBackup, "sim-backup", d.backupPath, backupSize))
+	}
+	if d.externalPresent {
+		ext := d.drive(hal.RoleExternal, "sim-external", d.externalPath, externalSize)
+		ext.Model = "Simulated USB drive"
+		list = append(list, ext)
 	}
 	return list, nil
 }

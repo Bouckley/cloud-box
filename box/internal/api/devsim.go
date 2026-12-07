@@ -76,14 +76,14 @@ func (h *handlers) simDrive(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	switch {
-	case role != hal.RoleMain && role != hal.RoleBackup:
-		badRequest(w, "role must be main or backup")
+	case role != hal.RoleMain && role != hal.RoleBackup && role != hal.RoleExternal:
+		badRequest(w, "role must be main, backup or external")
 		return
 	case req.Present == nil && req.FillPercent == nil:
 		badRequest(w, "send present, fillPercent or both")
 		return
-	case req.Present != nil && role != hal.RoleBackup:
-		badRequest(w, "only the backup drive can be unplugged")
+	case req.Present != nil && role == hal.RoleMain:
+		badRequest(w, "the main drive can't be unplugged")
 		return
 	}
 	if req.FillPercent != nil {
@@ -92,8 +92,11 @@ func (h *handlers) simDrive(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
-	if req.Present != nil {
+	if req.Present != nil && role == hal.RoleBackup {
 		h.d.Sim.SetBackupPresent(*req.Present)
+	}
+	if req.Present != nil && role == hal.RoleExternal {
+		h.d.Sim.SetExternalPresent(*req.Present)
 	}
 	h.simState(w, r)
 }

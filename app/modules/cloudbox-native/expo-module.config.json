@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["CloudboxNativeModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.cloudboxnative.CloudboxNativeModule"]
+  }
+}

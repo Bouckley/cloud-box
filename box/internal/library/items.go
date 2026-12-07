@@ -95,7 +95,8 @@ func itemState() string {
 var itemColumns = `i.id, i.collection_id, i.device_id, i.dedupe_hash, ` + itemState() + `,
 	i.file_key_enc, i.metadata_enc, i.created_at, i.trashed_at, i.seq`
 
-var validRoles = map[string]bool{"original": true, "preview": true, "thumb": true}
+// live is the paired video of a Live Photo (ADR 0012); it needs an original.
+var validRoles = map[string]bool{"original": true, "preview": true, "thumb": true, "live": true}
 
 // CreateItem stores an item made from the user's completed, unattached blobs.
 func (s *Service) CreateItem(ctx context.Context, sess auth.Session, it Item) (Item, error) {

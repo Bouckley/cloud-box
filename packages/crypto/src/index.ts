@@ -45,3 +45,4 @@ export {
   type RecoveryWordsReason,
 } from './recovery.ts';
 export { createDedupeHasher, dedupeHash } from './dedupe.ts';
+export { runVectorChecks, vectorChecks, type Check, type Vectors } from './vectorChecks.ts';

@@ -9,3 +9,9 @@ box/
 .impeccable/mocks/
 .impeccable/review/
 .impeccable/hook.cache.json
+
+app/android/
+app/ios/
+app/.expo/
+e2e-phone/fixtures/out/
+app/modules/*/android/build/

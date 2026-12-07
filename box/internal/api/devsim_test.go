@@ -49,6 +49,13 @@ func TestDevSim(t *testing.T) {
 		t.Errorf("drives after unplug = %+v", s.Drives)
 	}
 	_ = e.call(http.MethodPost, "/dev/sim/drives/backup", "", map[string]any{"present": true})
+	if rec := e.call(http.MethodPost, "/dev/sim/drives/external", "", map[string]any{"present": true}); rec.Code != http.StatusOK {
+		t.Fatalf("plug in external = %d %s", rec.Code, rec.Body)
+	}
+	if s := e.simState(); len(s.Drives) != 3 || s.Drives[2].Role != "external" {
+		t.Errorf("drives after plugging in external = %+v", s.Drives)
+	}
+	_ = e.call(http.MethodPost, "/dev/sim/drives/external", "", map[string]any{"present": false})
 	if rec := e.call(http.MethodPost, "/dev/sim/drives/main", "", map[string]any{"fillPercent": 95}); rec.Code != http.StatusOK {
 		t.Fatalf("fill = %d %s", rec.Code, rec.Body)
 	}

@@ -2,6 +2,17 @@ packages:
   - packages/*
   - web
   - e2e
+  - app
+  - e2e-phone
+
+allowBuilds:
+  # Prebuilt binaries come as optional dependencies; no source build needed.
+  '@parcel/watcher': false
+  react-native-libsodium: true
+
+patchedDependencies:
+  expo-image-picker@58.0.10: patches/expo-image-picker@58.0.10.patch
+  react-native-libsodium@1.7.0: patches/react-native-libsodium@1.7.0.patch
 
 peerDependencyRules:
   allowedVersions:

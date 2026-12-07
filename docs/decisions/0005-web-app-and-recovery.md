@@ -89,7 +89,8 @@ the exact shapes; `docs/plans/M2.md` holds the full scope rulings.
 - Collection name: `{"v":1,"name":"…","role":null}`; `role` is `"photos"` or
   `"files"` for exactly one collection each.
 - Item metadata: `{"v":1,"name","mime","size","modifiedAt","takenAt","width",
-  "height","durationMs","favourite","thumbMime","previewMime"}`.
+  "height","durationMs","favourite","thumbMime","previewMime"}`, plus an
+  optional `"place":{"lat","lon"}` (ADR 0016).
 - Device name: UTF-8, at most 64 characters.
 
 **Serving the web app**

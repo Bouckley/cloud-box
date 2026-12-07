@@ -1,0 +1,12 @@
+# Smoke: the app launches to pairing, and (E2E build) every crypto vector
+# passes through the phone's libsodium.
+appId: com.bouckley.cloudbox
+---
+- launchApp:
+    clearState: true
+- assertVisible: 'Connect to your box'
+- openLink: 'cloudbox://e2e/vectors'
+- runFlow: _confirm-open.yaml
+- extendedWaitUntil:
+    visible: 'Crypto vectors: all passed'
+    timeout: 60000

@@ -36,3 +36,13 @@ node_modules/
 e2e/.cache/
 e2e/playwright-report/
 e2e/test-results/
+
+# Phone app: native projects are generated (expo prebuild), never committed
+app/android/
+app/ios/
+app/.expo/
+app/expo-env.d.ts
+e2e-phone/fixtures/out*/
+*.tsbuildinfo
+app/modules/*/android/build/
+e2e-phone/maestro-out/

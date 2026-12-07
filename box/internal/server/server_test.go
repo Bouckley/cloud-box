@@ -2,8 +2,12 @@ package server
 
 import (
 	"context"
+	"crypto/sha256"
 	"crypto/tls"
 	"crypto/x509"
+	"encoding/hex"
+	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -16,6 +20,7 @@ import (
 
 	"github.com/Bouckley/cloud-box/box/internal/config"
 	"github.com/Bouckley/cloud-box/box/internal/hal"
+	"github.com/Bouckley/cloud-box/box/internal/hal/pi"
 )
 
 func newServer(t *testing.T) (*Server, string) {
@@ -110,11 +115,17 @@ func TestTLSMinVersion(t *testing.T) {
 	}
 }
 
-func TestRejectsPiHAL(t *testing.T) {
-	cfg := config.Config{HAL: config.HALPi, DataDir: t.TempDir(), Addr: ":0"}
+// On the Pi, a data folder that isn't a mounted drive is the SD card: boxd
+// refuses to start rather than fill it (ADR 0017).
+func TestPiHALRefusesUnmountedData(t *testing.T) {
+	dataDir := t.TempDir()
+	cfg := config.Config{HAL: config.HALPi, DataDir: dataDir, Addr: ":0"}
 	_, err := New(cfg, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err == nil || err.Error() != "pi HAL is not implemented yet (milestone M5)" {
-		t.Fatalf("err = %v, want the pi-not-implemented error", err)
+	if !errors.Is(err, pi.ErrMainNotMounted) {
+		t.Fatalf("err = %v, want pi.ErrMainNotMounted", err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "db")); !os.IsNotExist(err) {
+		t.Fatalf("created %s/db before checking the drive", dataDir)
 	}
 }
 
@@ -166,5 +177,37 @@ func TestClosedButtonDoesNotOpenSetup(t *testing.T) {
 	}
 	if srv.auth.SetupOpen(srv.hal.Clock.Now()) {
 		t.Fatal("setup window opened without a press")
+	}
+}
+
+// /v1/info carries what the pairing QR needs: the fingerprint of the
+// certificate actually served, and the port boxd is really listening on.
+func TestInfoServesPairingDetails(t *testing.T) {
+	srv, dataDir := newServer(t)
+	addr, stop := serve(t, srv)
+	defer stop()
+
+	resp, err := pinnedClient(t, dataDir, 0).Get("https://" + addr + "/v1/info")
+	if err != nil {
+		t.Fatalf("GET /v1/info: %v", err)
+	}
+	defer resp.Body.Close()
+	var info struct {
+		CertSha256 string   `json:"certSha256"`
+		Addresses  []string `json:"addresses"`
+	}
+	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
+		t.Fatal(err)
+	}
+	if info.CertSha256 != srv.Fingerprint() {
+		t.Errorf("certSha256 = %q, want %q", info.CertSha256, srv.Fingerprint())
+	}
+	sum := sha256.Sum256(resp.TLS.PeerCertificates[0].Raw)
+	if info.CertSha256 != hex.EncodeToString(sum[:]) {
+		t.Error("certSha256 is not the fingerprint of the certificate on the wire")
+	}
+	_, port, _ := net.SplitHostPort(addr)
+	if n := len(info.Addresses); n == 0 || info.Addresses[n-1] != "cloudbox.local:"+port {
+		t.Errorf("addresses = %v, want last cloudbox.local:%s", info.Addresses, port)
 	}
 }

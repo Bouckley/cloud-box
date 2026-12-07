@@ -1,0 +1,91 @@
+diff --git a/ios/MediaHandler.swift b/ios/MediaHandler.swift
+index 9fd24aca40120d02a3d7d8a855ab889e43a892e3..f0c860cdbcf2ac2adc4cd8160665c115856b4de3 100644
+--- a/ios/MediaHandler.swift
++++ b/ios/MediaHandler.swift	
+@@ -30,6 +30,16 @@ internal struct MediaHandler {
+     return try await asyncMap(selection) { selectedItem in
+       let itemProvider = selectedItem.itemProvider
+ 
++      // Cloud Box patch: a Live Photo is offered as a `com.apple.live-photo-bundle` (a folder with
++      // the still and its video), which doesn't always conform to `UTType.livePhoto`, so the check
++      // below can miss it and return the still alone. Read the bundle itself; on any surprise,
++      // fall through to the stock handling.
++      if options.mediaTypes.contains(.livePhotos),
++        let bundleType = itemProvider.registeredTypeIdentifiers.first(where: { $0.contains("live-photo-bundle") }),
++        let asset = try? await handleLivePhotoBundle(from: selectedItem, typeIdentifier: bundleType) {
++        return asset
++      }
++
+       // Match on the registered identifier rather than `canLoadObject(ofClass: PHLivePhoto.self)`,
+       // which raises NSInvalidArgumentException on iOS 27.1.
+       if options.mediaTypes.contains(.livePhotos)
+@@ -288,6 +298,69 @@ internal struct MediaHandler {
+     )
+   }
+ 
++  // Cloud Box patch: the still and video copied out of a Live Photo bundle, originals unchanged.
++  private func handleLivePhotoBundle(from selectedItem: PHPickerResult, typeIdentifier: String) async throws -> AssetInfo {
++    let itemProvider = selectedItem.itemProvider
++    let handler = self
++    let (photoUrl, videoUrl): (URL, URL) = try await withCheckedThrowingContinuation { continuation in
++      itemProvider.loadFileRepresentation(forTypeIdentifier: typeIdentifier) { url, error in
++        guard let bundleUrl = url else {
++          return continuation.resume(throwing: error ?? FailedToPickLivePhotoException())
++        }
++        do {
++          // The bundle only exists during this callback: copy both files out now.
++          let files = try FileManager.default.contentsOfDirectory(at: bundleUrl, includingPropertiesForKeys: nil)
++          guard
++            let photo = files.first(where: { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .image) ?? false }),
++            let video = files.first(where: { UTType(filenameExtension: $0.pathExtension)?.conforms(to: .movie) ?? false })
++          else {
++            return continuation.resume(throwing: FailedToPickLivePhotoException())
++          }
++          let photoDest = try handler.generateUrl(withFileExtension: "." + photo.pathExtension)
++          let videoDest = try handler.generateUrl(withFileExtension: "." + video.pathExtension)
++          try FileManager.default.copyItem(at: photo, to: photoDest)
++          try FileManager.default.copyItem(at: video, to: videoDest)
++          continuation.resume(returning: (photoDest, videoDest))
++        } catch {
++          continuation.resume(throwing: error)
++        }
++      }
++    }
++
++    guard let videoSize = VideoUtils.readSizeFrom(url: videoUrl) else {
++      try? FileManager.default.removeItem(at: photoUrl)
++      try? FileManager.default.removeItem(at: videoUrl)
++      throw FailedToReadVideoSizeException()
++    }
++    let photoSize = ImageUtils.readVisualSizeFrom(url: photoUrl) ?? .zero
++    let exif = options.exif ? (try? Data(contentsOf: photoUrl)).flatMap { ImageUtils.readExifFrom(data: $0) } : nil
++    let stem = itemProvider.suggestedName
++
++    let paired = AssetInfo(
++      assetId: selectedItem.assetIdentifier,
++      type: "pairedVideo",
++      uri: videoUrl.absoluteString,
++      width: videoSize.width,
++      height: videoSize.height,
++      fileName: stem.map { $0 + "." + videoUrl.pathExtension },
++      fileSize: getFileSize(from: videoUrl),
++      mimeType: getMimeType(from: videoUrl.pathExtension),
++      duration: VideoUtils.readDurationFrom(url: videoUrl)
++    )
++    return AssetInfo(
++      assetId: selectedItem.assetIdentifier,
++      type: "livePhoto",
++      uri: photoUrl.absoluteString,
++      width: Double(photoSize.width),
++      height: Double(photoSize.height),
++      fileName: stem.map { $0 + "." + photoUrl.pathExtension },
++      fileSize: getFileSize(from: photoUrl),
++      mimeType: getMimeType(from: photoUrl.pathExtension),
++      exif: exif,
++      pairedVideoAsset: paired
++    )
++  }
++
+   private func getPairedAssetInfo(
+     from videoResource: PHAssetResource, fileUrl: URL, assetId: String?
+   ) throws -> AssetInfo {

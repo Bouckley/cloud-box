@@ -1,10 +1,13 @@
 import { CryptoError } from './errors.ts';
 import { requireId } from './ids.ts';
 
-/** The three encrypted variants of an item (doc 05 `item_blobs.role`). */
-export type BlobRole = 'original' | 'preview' | 'thumb';
+/**
+ * The encrypted variants of an item (doc 05 `item_blobs.role`); `live` is the
+ * paired video of a Live Photo (ADR 0012).
+ */
+export type BlobRole = 'original' | 'preview' | 'thumb' | 'live';
 
-const ROLES: readonly string[] = ['original', 'preview', 'thumb'];
+const ROLES: readonly string[] = ['original', 'preview', 'thumb', 'live'];
 const encoder = new TextEncoder();
 
 function build(kind: 'user' | 'device' | 'collection' | 'item', id: string, field: string) {

@@ -1,21 +1,22 @@
+import { codeGroups, pairLink } from '@cloudbox/core';
 import { useState } from 'react';
 import { QrCode } from '../../app/qr.tsx';
-import { useUnlocked } from '../../app/session.tsx';
+import { useBox, useUnlocked } from '../../app/session.tsx';
 import { FieldError, generalProblem } from '../forms.tsx';
 
-/** "ABCD EFGH IJKL …": easier to read out and type. */
-export const codeGroups = (code: string) => code.match(/.{1,4}/g) ?? [code];
-
-/** What the phone app (M3) scans: the same code, as a link it opens. */
-export const pairLink = (code: string) => `cloudbox://pair?code=${code}`;
+export { codeGroups } from '@cloudbox/core';
 
 /**
  * Box › Add a device: a single-use code for a new browser or phone, in groups
- * of four to read out and type, and as a QR for the phone app to scan.
+ * of four to read out and type, and as a QR for the phone app to scan (the
+ * code plus the box's addresses and certificate fingerprint).
  */
 export function AddDevice() {
+  const box = useBox();
   const { unlocked } = useUnlocked();
-  const [pairing, setPairing] = useState<{ code: string; expiresAt: Date } | null>(null);
+  const [pairing, setPairing] = useState<{ code: string; expiresAt: Date; link: string } | null>(
+    null,
+  );
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -24,7 +25,16 @@ export function AddDevice() {
     setBusy(true);
     setError(null);
     try {
-      setPairing(await unlocked.createPairingCode());
+      // The phone also needs where the box answers and which certificate
+      // to trust (ADR 0011); the box publishes both in /v1/info.
+      const [made, info] = await Promise.all([unlocked.createPairingCode(), box.info()]);
+      const link = pairLink({
+        v: 1,
+        addresses: info.addresses,
+        certSha256: info.certSha256,
+        code: made.code,
+      });
+      setPairing({ ...made, link });
     } catch (e) {
       setError(generalProblem(e));
     } finally {
@@ -49,7 +59,10 @@ export function AddDevice() {
               <span key={i}>{g} </span>
             ))}
           </output>
-          <QrCode text={pairLink(pairing.code)} />
+          {/* data-pair-link lets the E2E test read what the QR encodes. */}
+          <div data-pair-link={pairing.link}>
+            <QrCode text={pairing.link} />
+          </div>
           <p className="pair__valid">
             Valid until{' '}
             {pairing.expiresAt.toLocaleTimeString(undefined, {

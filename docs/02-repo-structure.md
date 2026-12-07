@@ -40,7 +40,7 @@ cloud-box/
 │   │   ├── trash/            Trash, permanent delete and 30-day purge
 │   │   ├── hal/              Hardware interfaces
 │   │   │   ├── sim/          Laptop simulation (drives, clock, light, button)
-│   │   │   └── pi/           Raspberry Pi drivers (GPIO, I2C, smartctl)      [M5]
+│   │   │   └── pi/           Raspberry Pi 5: mounted drives, power button, RGB LED (ADR 0017)
 │   │   └── update/           Signed update agent                             [M11]
 │   ├── migrations/           SQL migration files (embedded)
 │   └── web/                  go:embed of the built web app (dist/, made by `make web`)
@@ -54,16 +54,35 @@ cloud-box/
 │   └── testbox/              @cloudbox/testbox: starts a real sim boxd for tests
 ├── web/                      React + Vite web app (src/app shell, src/screens,
 │                             src/dev/SimPage for /sim in dev only)
-├── app/                      Expo phone app                                  [M3]
+├── app/                      Expo phone app (iOS; EAS builds, ADR 0011)
+│   ├── app.config.ts         Bundle id, permissions, native plugins
+│   ├── eas.json              development, e2e (simulator), production profiles
+│   ├── .eas/workflows/       journeys-ios.yml: the iOS journeys on EAS
+│   ├── modules/
+│   │   └── cloudbox-native/  Pinned HTTPS (trusts only the box's certificate)
+│   └── src/
+│       ├── app/              Expo Router routes (tabs, viewer, pairing, e2e/)
+│       ├── screens/          Screens, tested with fixtures
+│       ├── ui/               Shared controls, safety banner, a11y test
+│       ├── backup/           Backup runner, local index, background task
+│       ├── upload/           Photo picker uploads (ADR 0015)
+│       ├── export/           Save to this iPhone or a drive on the box (ADR 0013)
+│       ├── live/             Live Photo playback (ADR 0016)
+│       ├── places/           Town and country names for a photo (ADR 0016)
+│       ├── albums/, net/, theme/
+│       └── session.tsx       Pairing, unlock, polling, the backup handle
 ├── relay/                    Remote-access relay                             [M8]
 ├── testdata/
 │   └── crypto-vectors.json   Shared test vectors for Go and TS
 ├── deploy/
 │   ├── docker/               test-arm64.sh (M0); Dockerfile, compose.yaml    [M5]
-│   ├── systemd/              cloudbox.service                                [M5]
-│   └── pi/                   install.sh, first-boot setup                    [M5]
-├── e2e/                      Playwright + axe web tests (tests/, helpers/);
-│                             Maestro phone flows                             [M3]
+│   ├── systemd/              cloudbox.service
+│   └── pi/                   install.sh, logind and watchdog drop-ins (make pi-bundle)
+├── e2e/                      Playwright + axe web tests (tests/, helpers/)
+├── e2e-phone/                Maestro phone flows (flows/), run.ts (sim box,
+│                             pairing link, photo seeding), ios-ci.sh (EAS)
+├── patches/                  pnpm patches: react-native-libsodium (ADR 0011),
+│                             expo-image-picker Live Photos (ADR 0016)
 └── docs/
     ├── decisions/            Architecture decision records
     └── plans/                One implementation plan per milestone

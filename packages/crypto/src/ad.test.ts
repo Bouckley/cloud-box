@@ -18,6 +18,8 @@ const rows: [string, Uint8Array, string][] = [
   ['itemBlob original', ad.itemBlob(ID, 'original'), `cloudbox/v1/item/${ID}/original`],
   ['itemBlob preview', ad.itemBlob(ID, 'preview'), `cloudbox/v1/item/${ID}/preview`],
   ['itemBlob thumb', ad.itemBlob(ID, 'thumb'), `cloudbox/v1/item/${ID}/thumb`],
+  // ADR 0012: the paired video of a Live Photo.
+  ['live role', ad.itemBlob(ID, 'live'), `cloudbox/v1/item/${ID}/live`],
 ];
 
 describe('ad (ADR 0003)', () => {

@@ -1,0 +1,14 @@
+# After openLink: the iOS simulator asks "Open in 'Cloud Box'?" (Cancel /
+# Open) before a link opens the app; a real iPhone and Android don't. Taps
+# Open when the prompt shows; otherwise waits up to 3 s and goes on.
+appId: com.bouckley.cloudbox
+---
+- extendedWaitUntil:
+    visible: 'Open'
+    timeout: 3000
+    optional: true
+- runFlow:
+    when:
+      visible: 'Open'
+    commands:
+      - tapOn: 'Open'

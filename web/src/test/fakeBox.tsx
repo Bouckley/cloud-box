@@ -20,6 +20,9 @@ export function fakeUnlocked(): Unlocked {
 
 export type FakeBox = { [K in keyof Box]?: Box[K] };
 
+/** The pairing fields every /v1/info answer carries (API 0.6.0). */
+export const PAIRING_INFO = { certSha256: 'ab'.repeat(32), addresses: ['cloudbox.local:8443'] };
+
 /** Renders one screen at `path` with a fake box, and a Photos page to land on. */
 export function renderWithBox(
   box: FakeBox,
@@ -28,7 +31,7 @@ export function renderWithBox(
   extra: RouteObject[] = [],
 ) {
   const full = {
-    info: vi.fn(async () => ({ setUp: true, setupOpen: false, version: 'test' })),
+    info: vi.fn(async () => ({ setUp: true, setupOpen: false, version: 'test', ...PAIRING_INFO })),
     login: vi.fn(async () => 'ok' as const),
     ...box,
   } as unknown as Box;

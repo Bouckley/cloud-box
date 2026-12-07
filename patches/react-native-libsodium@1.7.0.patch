@@ -1,0 +1,386 @@
+diff --git a/cpp/react-native-libsodium.cpp b/cpp/react-native-libsodium.cpp
+index a97e74b23936377c8279bf99defe4389d8e0ff8e..a5c677807e512a98a69c211420c40797b52ef6e7 100644
+--- a/cpp/react-native-libsodium.cpp
++++ b/cpp/react-native-libsodium.cpp
+@@ -183,6 +183,305 @@ namespace ReactNativeLibsodium
+         }
+     }
+ 
++    // ---- Cloud Box additions (pnpm patch, ADR 0011) ----------------------
++    // secretstream, streaming SHA-256 and streaming BLAKE2b, with
++    // libsodium-wrappers' argument order. A state travels to JavaScript as an
++    // ArrayBuffer of exactly sizeof(state); each call copies it into an
++    // aligned local, works on that, and copies it back, so the alignment of
++    // the JavaScript buffer never matters.
++
++    static std::string cbPrefix(const std::string &fn)
++    {
++        return "[react-native-libsodium][" + fn + "] ";
++    }
++
++    static bool cbAbsent(const jsi::Value *args, size_t count, size_t i)
++    {
++        return i >= count || args[i].isNull() || args[i].isUndefined();
++    }
++
++    static jsi::ArrayBuffer cbBuffer(jsi::Runtime &rt, const jsi::Value *args, size_t count, size_t i, const std::string &fn, const char *name)
++    {
++        if (i >= count || !args[i].isObject() || !args[i].asObject(rt).isArrayBuffer(rt))
++        {
++            throw jsi::JSError(rt, cbPrefix(fn) + name + " must be an ArrayBuffer");
++        }
++        return args[i].asObject(rt).getArrayBuffer(rt);
++    }
++
++    // Copies an optional ArrayBuffer argument (null or undefined: empty).
++    static std::vector<uint8_t> cbOptionalBytes(jsi::Runtime &rt, const jsi::Value *args, size_t count, size_t i, const std::string &fn, const char *name)
++    {
++        if (cbAbsent(args, count, i))
++        {
++            return std::vector<uint8_t>();
++        }
++        jsi::ArrayBuffer buf = cbBuffer(rt, args, count, i, fn, name);
++        const uint8_t *data = buf.data(rt);
++        return std::vector<uint8_t>(data, data + buf.size(rt));
++    }
++
++    static size_t cbLength(jsi::Runtime &rt, const jsi::Value *args, size_t count, size_t i, const std::string &fn, const char *name, size_t min, size_t max)
++    {
++        if (i >= count || !args[i].isNumber())
++        {
++            throw jsi::JSError(rt, cbPrefix(fn) + name + " must be a number");
++        }
++        double v = args[i].asNumber();
++        if (!(v >= static_cast<double>(min) && v <= static_cast<double>(max)) || v != static_cast<double>(static_cast<size_t>(v)))
++        {
++            throw jsi::JSError(rt, cbPrefix(fn) + name + " is out of range");
++        }
++        return static_cast<size_t>(v);
++    }
++
++    // libsodium is given a valid pointer even for empty input.
++    static const unsigned char *cbData(jsi::Runtime &rt, jsi::ArrayBuffer &buf)
++    {
++        static const unsigned char empty = 0;
++        return buf.size(rt) == 0 ? &empty : buf.data(rt);
++    }
++
++    template <typename State>
++    static void cbLoad(jsi::Runtime &rt, jsi::ArrayBuffer &buf, State &st, const std::string &fn)
++    {
++        if (buf.size(rt) != sizeof(State))
++        {
++            throw jsi::JSError(rt, cbPrefix(fn) + "state has the wrong size");
++        }
++        memcpy(&st, buf.data(rt), sizeof(State));
++    }
++
++    template <typename State>
++    static void cbStore(jsi::Runtime &rt, jsi::ArrayBuffer &buf, State &st)
++    {
++        memcpy(buf.data(rt), &st, sizeof(State));
++        sodium_memzero(&st, sizeof(State));
++    }
++
++    template <typename State>
++    static jsi::Object cbNewState(jsi::Runtime &rt, State &st)
++    {
++        std::vector<uint8_t> bytes(sizeof(State));
++        memcpy(bytes.data(), &st, sizeof(State));
++        sodium_memzero(&st, sizeof(State));
++        jsi::Object out = arrayBufferAsObject(rt, bytes);
++        sodium_memzero(bytes.data(), bytes.size());
++        return out;
++    }
++
++    static void cbInstall(jsi::Runtime &rt, const char *name, unsigned int argc, jsi::HostFunctionType fn)
++    {
++        rt.global().setProperty(rt, name, jsi::Function::createFromHostFunction(rt, jsi::PropNameID::forUtf8(rt, name), argc, std::move(fn)));
++    }
++
++    void installCloudboxAdditions(jsi::Runtime &jsiRuntime)
++    {
++        typedef crypto_secretstream_xchacha20poly1305_state StreamState;
++
++        jsiRuntime.global().setProperty(jsiRuntime, "jsi_crypto_secretstream_xchacha20poly1305_TAG_MESSAGE", static_cast<int>(crypto_secretstream_xchacha20poly1305_TAG_MESSAGE));
++        jsiRuntime.global().setProperty(jsiRuntime, "jsi_crypto_secretstream_xchacha20poly1305_TAG_FINAL", static_cast<int>(crypto_secretstream_xchacha20poly1305_TAG_FINAL));
++
++        // init_push(key) -> { state, header }
++        cbInstall(jsiRuntime, "jsi_crypto_secretstream_xchacha20poly1305_init_push", 1,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_secretstream_xchacha20poly1305_init_push";
++                      jsi::ArrayBuffer key = cbBuffer(rt, args, count, 0, fn, "key");
++                      if (key.size(rt) != crypto_secretstream_xchacha20poly1305_KEYBYTES)
++                      {
++                          throw jsi::JSError(rt, cbPrefix(fn) + "invalid key length");
++                      }
++                      StreamState st;
++                      std::vector<uint8_t> header(crypto_secretstream_xchacha20poly1305_HEADERBYTES);
++                      throwOnBadResult(fn, rt, crypto_secretstream_xchacha20poly1305_init_push(&st, header.data(), key.data(rt)));
++                      jsi::Object result(rt);
++                      result.setProperty(rt, "state", cbNewState(rt, st));
++                      result.setProperty(rt, "header", arrayBufferAsObject(rt, header));
++                      return result;
++                  });
++
++        // push(state, message, ad | null, tag) -> ciphertext
++        cbInstall(jsiRuntime, "jsi_crypto_secretstream_xchacha20poly1305_push", 4,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_secretstream_xchacha20poly1305_push";
++                      jsi::ArrayBuffer state = cbBuffer(rt, args, count, 0, fn, "state");
++                      jsi::ArrayBuffer message = cbBuffer(rt, args, count, 1, fn, "message");
++                      std::vector<uint8_t> ad = cbOptionalBytes(rt, args, count, 2, fn, "ad");
++                      size_t tag = cbLength(rt, args, count, 3, fn, "tag", 0, 255);
++                      size_t mlen = message.size(rt);
++                      if (mlen > crypto_secretstream_xchacha20poly1305_MESSAGEBYTES_MAX)
++                      {
++                          throw jsi::JSError(rt, cbPrefix(fn) + "message is too long");
++                      }
++                      std::vector<uint8_t> c(mlen + crypto_secretstream_xchacha20poly1305_ABYTES);
++                      unsigned long long clen = 0;
++                      StreamState st;
++                      cbLoad(rt, state, st, fn);
++                      int r = crypto_secretstream_xchacha20poly1305_push(
++                          &st, c.data(), &clen, cbData(rt, message), mlen,
++                          ad.empty() ? NULL : ad.data(), ad.size(), static_cast<unsigned char>(tag));
++                      cbStore(rt, state, st);
++                      throwOnBadResult(fn, rt, r);
++                      c.resize(static_cast<size_t>(clen));
++                      return arrayBufferAsObject(rt, c);
++                  });
++
++        // init_pull(header, key) -> state
++        cbInstall(jsiRuntime, "jsi_crypto_secretstream_xchacha20poly1305_init_pull", 2,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_secretstream_xchacha20poly1305_init_pull";
++                      jsi::ArrayBuffer header = cbBuffer(rt, args, count, 0, fn, "header");
++                      jsi::ArrayBuffer key = cbBuffer(rt, args, count, 1, fn, "key");
++                      if (header.size(rt) != crypto_secretstream_xchacha20poly1305_HEADERBYTES)
++                      {
++                          throw jsi::JSError(rt, cbPrefix(fn) + "invalid header length");
++                      }
++                      if (key.size(rt) != crypto_secretstream_xchacha20poly1305_KEYBYTES)
++                      {
++                          throw jsi::JSError(rt, cbPrefix(fn) + "invalid key length");
++                      }
++                      StreamState st;
++                      throwOnBadResult(fn, rt, crypto_secretstream_xchacha20poly1305_init_pull(&st, header.data(rt), key.data(rt)));
++                      return cbNewState(rt, st);
++                  });
++
++        // pull(state, ciphertext, ad | null) -> { message, tag }; throws on a bad chunk
++        cbInstall(jsiRuntime, "jsi_crypto_secretstream_xchacha20poly1305_pull", 3,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_secretstream_xchacha20poly1305_pull";
++                      jsi::ArrayBuffer state = cbBuffer(rt, args, count, 0, fn, "state");
++                      jsi::ArrayBuffer c = cbBuffer(rt, args, count, 1, fn, "ciphertext");
++                      std::vector<uint8_t> ad = cbOptionalBytes(rt, args, count, 2, fn, "ad");
++                      size_t clen = c.size(rt);
++                      if (clen < crypto_secretstream_xchacha20poly1305_ABYTES)
++                      {
++                          throwOnBadResult(fn, rt, -1);
++                      }
++                      std::vector<uint8_t> m(clen - crypto_secretstream_xchacha20poly1305_ABYTES + 1);
++                      unsigned long long mlen = 0;
++                      unsigned char tag = 0;
++                      StreamState st;
++                      cbLoad(rt, state, st, fn);
++                      int r = crypto_secretstream_xchacha20poly1305_pull(
++                          &st, m.data(), &mlen, &tag, c.data(rt), clen,
++                          ad.empty() ? NULL : ad.data(), ad.size());
++                      if (r == 0)
++                      {
++                          cbStore(rt, state, st);
++                      }
++                      else
++                      {
++                          sodium_memzero(&st, sizeof(st));
++                      }
++                      throwOnBadResult(fn, rt, r);
++                      m.resize(static_cast<size_t>(mlen));
++                      jsi::Object result(rt);
++                      result.setProperty(rt, "message", arrayBufferAsObject(rt, m));
++                      result.setProperty(rt, "tag", static_cast<int>(tag));
++                      return result;
++                  });
++
++        // crypto_hash_sha256(message) -> digest
++        cbInstall(jsiRuntime, "jsi_crypto_hash_sha256", 1,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_hash_sha256";
++                      jsi::ArrayBuffer message = cbBuffer(rt, args, count, 0, fn, "message");
++                      std::vector<uint8_t> out(crypto_hash_sha256_BYTES);
++                      throwOnBadResult(fn, rt, crypto_hash_sha256(out.data(), cbData(rt, message), message.size(rt)));
++                      return arrayBufferAsObject(rt, out);
++                  });
++
++        cbInstall(jsiRuntime, "jsi_crypto_hash_sha256_init", 0,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *, size_t) -> jsi::Value
++                  {
++                      crypto_hash_sha256_state st;
++                      throwOnBadResult("crypto_hash_sha256_init", rt, crypto_hash_sha256_init(&st));
++                      return cbNewState(rt, st);
++                  });
++
++        cbInstall(jsiRuntime, "jsi_crypto_hash_sha256_update", 2,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_hash_sha256_update";
++                      jsi::ArrayBuffer state = cbBuffer(rt, args, count, 0, fn, "state");
++                      jsi::ArrayBuffer message = cbBuffer(rt, args, count, 1, fn, "message");
++                      crypto_hash_sha256_state st;
++                      cbLoad(rt, state, st, fn);
++                      int r = crypto_hash_sha256_update(&st, cbData(rt, message), message.size(rt));
++                      cbStore(rt, state, st);
++                      throwOnBadResult(fn, rt, r);
++                      return jsi::Value::undefined();
++                  });
++
++        cbInstall(jsiRuntime, "jsi_crypto_hash_sha256_final", 1,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_hash_sha256_final";
++                      jsi::ArrayBuffer state = cbBuffer(rt, args, count, 0, fn, "state");
++                      std::vector<uint8_t> out(crypto_hash_sha256_BYTES);
++                      crypto_hash_sha256_state st;
++                      cbLoad(rt, state, st, fn);
++                      int r = crypto_hash_sha256_final(&st, out.data());
++                      cbStore(rt, state, st);
++                      throwOnBadResult(fn, rt, r);
++                      return arrayBufferAsObject(rt, out);
++                  });
++
++        // crypto_generichash_init(key | null, hashLength) -> state
++        cbInstall(jsiRuntime, "jsi_crypto_generichash_init", 2,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_generichash_init";
++                      std::vector<uint8_t> key = cbOptionalBytes(rt, args, count, 0, fn, "key");
++                      size_t outlen = cbLength(rt, args, count, 1, fn, "hashLength", crypto_generichash_BYTES_MIN, crypto_generichash_BYTES_MAX);
++                      if (!key.empty() && (key.size() < crypto_generichash_KEYBYTES_MIN || key.size() > crypto_generichash_KEYBYTES_MAX))
++                      {
++                          sodium_memzero(key.data(), key.size());
++                          throw jsi::JSError(rt, cbPrefix(fn) + "invalid key length");
++                      }
++                      crypto_generichash_state st;
++                      int r = crypto_generichash_init(&st, key.empty() ? NULL : key.data(), key.size(), outlen);
++                      sodium_memzero(key.data(), key.size());
++                      throwOnBadResult(fn, rt, r);
++                      return cbNewState(rt, st);
++                  });
++
++        cbInstall(jsiRuntime, "jsi_crypto_generichash_update", 2,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_generichash_update";
++                      jsi::ArrayBuffer state = cbBuffer(rt, args, count, 0, fn, "state");
++                      jsi::ArrayBuffer message = cbBuffer(rt, args, count, 1, fn, "message");
++                      crypto_generichash_state st;
++                      cbLoad(rt, state, st, fn);
++                      int r = crypto_generichash_update(&st, cbData(rt, message), message.size(rt));
++                      cbStore(rt, state, st);
++                      throwOnBadResult(fn, rt, r);
++                      return jsi::Value::undefined();
++                  });
++
++        cbInstall(jsiRuntime, "jsi_crypto_generichash_final", 2,
++                  [](jsi::Runtime &rt, const jsi::Value &, const jsi::Value *args, size_t count) -> jsi::Value
++                  {
++                      const std::string fn = "crypto_generichash_final";
++                      jsi::ArrayBuffer state = cbBuffer(rt, args, count, 0, fn, "state");
++                      size_t outlen = cbLength(rt, args, count, 1, fn, "hashLength", crypto_generichash_BYTES_MIN, crypto_generichash_BYTES_MAX);
++                      std::vector<uint8_t> out(outlen);
++                      crypto_generichash_state st;
++                      cbLoad(rt, state, st, fn);
++                      int r = crypto_generichash_final(&st, out.data(), outlen);
++                      cbStore(rt, state, st);
++                      throwOnBadResult(fn, rt, r);
++                      return arrayBufferAsObject(rt, out);
++                  });
++    }
++    // ---- end of Cloud Box additions --------------------------------------
++
+     void installLibsodium(jsi::Runtime &jsiRuntime)
+     {
+         jsiRuntime.global().setProperty(jsiRuntime, "jsi_crypto_secretbox_KEYBYTES", static_cast<int>(crypto_secretbox_KEYBYTES));
+@@ -1600,5 +1899,7 @@ namespace ReactNativeLibsodium
+             });
+ 
+         jsiRuntime.global().setProperty(jsiRuntime, "jsi_crypto_kdf_hkdf_sha256_expand", std::move(jsi_crypto_kdf_hkdf_sha256_expand));
++
++        installCloudboxAdditions(jsiRuntime);
+     }
+ } // namespace ReactNativeLibsodium
+diff --git a/ios/Libsodium.h b/ios/Libsodium.h
+index 53c0ab41b3a0dd3f9e70c4a6bf4bdce98c7ea407..619f8348e64786696d793534f2d341b623e2b607 100644
+--- a/ios/Libsodium.h
++++ b/ios/Libsodium.h
+@@ -1,9 +1,11 @@
+ #import "react-native-libsodium.h"
+ #import <React/RCTBridgeModule.h>
++#import <ReactCommon/RCTTurboModule.h>
++#import <ReactCommon/RCTTurboModuleWithJSIBindings.h>
+ #import "sodium.h"
+ 
+-@interface Libsodium : NSObject <RCTBridgeModule>
+-
+-@property(nonatomic, assign) BOOL setBridgeOnMainQueue;
++// Cloud Box patch (ADR 0011): React Native 0.88 removed RCTCxxBridge, so the
++// module gets the JS runtime through RCTTurboModuleWithJSIBindings instead.
++@interface Libsodium : NSObject <RCTBridgeModule, RCTTurboModule, RCTTurboModuleWithJSIBindings>
+ 
+ @end
+diff --git a/ios/Libsodium.mm b/ios/Libsodium.mm
+index fbc745de0b351ca6193930a5682e5fa44589e8bf..5be7983a44f5c27effa01eb03ed621dab0912b43 100644
+--- a/ios/Libsodium.mm
++++ b/ios/Libsodium.mm
+@@ -1,26 +1,31 @@
+ #import "Libsodium.h"
+-#import <React/RCTBridge+Private.h>
+-#import <React/RCTUtils.h>
+ #import <React/RCTLog.h>
+-#import "react-native-libsodium.h"
++#import <ReactCommon/RCTInteropTurboModule.h>
+ 
+ @implementation Libsodium
+ 
+-@synthesize bridge=_bridge;
+-
+ RCT_EXPORT_MODULE()
+ 
+-RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install) {
++// Expose the RCT_EXPORT methods below through the interop TurboModule. Being a
++// TurboModule is what makes React Native call installJSIBindings below.
++- (std::shared_ptr<facebook::react::TurboModule>)getTurboModule:
++    (const facebook::react::ObjCTurboModule::InitParams &)params
++{
++  return std::make_shared<facebook::react::ObjCInteropTurboModule>(params);
++}
+ 
++// Runs on the JS thread when JavaScript first reads NativeModules.Libsodium,
++// before that read returns, so the jsi_* globals exist before install().
++- (void)installJSIBindingsWithRuntime:(facebook::jsi::Runtime &)runtime
++                          callInvoker:(const std::shared_ptr<facebook::react::CallInvoker> &)callInvoker
++{
+   RCTLogInfo(@"installing libsodium");
+-  RCTCxxBridge *cxxBridge = (RCTCxxBridge *)self.bridge;
+-  if (!cxxBridge.runtime) {
+-    RCTLogInfo(@"libsodium install failure: no cxx bridge runtime");
+-    return nil;
+-  }
++  ReactNativeLibsodium::installLibsodium(runtime);
++}
+ 
+-  RCTLogInfo(@"calling installLibsodium with cxx bridge runtime");
+-  ReactNativeLibsodium::installLibsodium(*(facebook::jsi::Runtime *)cxxBridge.runtime);
++// Kept because the JavaScript side calls it; the bindings are already installed.
++RCT_EXPORT_BLOCKING_SYNCHRONOUS_METHOD(install)
++{
+   return nil;
+ }
+ 

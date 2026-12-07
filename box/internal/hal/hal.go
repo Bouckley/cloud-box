@@ -63,6 +63,9 @@ type PowerButton interface {
 const (
 	RoleMain   = "main"
 	RoleBackup = "backup"
+	// RoleExternal is a drive the owner plugs in to copy photos onto
+	// (ADR 0013); it is never part of the box's own storage or backup.
+	RoleExternal = "external"
 )
 
 // Drive is one attached storage drive. Path is where it is mounted.

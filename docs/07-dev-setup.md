@@ -15,7 +15,7 @@ Windows users: see the [appendix](#appendix-windows-with-wsl2).
 | QEMU user emulation | `make test-arm64` | `sudo apt install qemu-user-static binfmt-support` |
 | Python 3 + Playwright | `webapp-testing` skill | `python3 -m venv ~/.venvs/playwright`, then `pip install playwright` and `playwright install --with-deps chromium` |
 | sqlite3 | Inspecting `./.data/db/box.sqlite` | `sudo apt install sqlite3` |
-| Android Studio emulator | Phone app testing | Optional; a real phone with the Expo dev client also works |
+| An iPhone + EAS account | Phone app | The EAS development build; the Android emulator is optional, on request |
 | Claude Code | AI pair programming | Skills in `.claude/skills/` and plugins (see doc 11) |
 
 Go install:
@@ -105,14 +105,50 @@ contains it.
 
 For example: `curl -sk -X POST https://localhost:8443/dev/sim/jobs/replicate`.
 
-Phone app:
+Phone app (ADR 0011). The iPhone is the product and is how the owner tests
+phone work; the Android emulator path below stays in the repo but runs only
+when asked.
 
 ```
-cd app && npx expo start
+npm i -g eas-cli && eas login       # once: EAS builds for the iPhone
+cd app && eas build -p ios --profile development   # the dev build; install
+                                    # it on the iPhone from the QR it prints
+cd app && npx expo start            # Metro: the dev build loads JavaScript
+                                    # from here
 ```
 
-Scan the pairing QR from the web app's Box › Add a device (the phone app
-arrives in M3).
+Pair by scanning the QR on the web app's Box › Add a device. The iPhone
+must be on the same Wi-Fi as the laptop, and the box port allowed (above).
+iPhone builds come from EAS; there is no local iOS build on Linux.
+
+**When a new dev build is needed.** JavaScript changes reach the phone
+through Metro. A new EAS build is needed only after a native change: a new
+native module (`expo-*` with native code), a config plugin or
+`app.config.ts` change, or a change under `app/modules/` or `patches/`.
+Opening a screen that needs a native module the installed build lacks
+shows "needs an update" rather than crashing (`PickerMissing`).
+
+**Patched dependencies.** `patches/` holds pnpm patches pinned to exact
+versions (`patchedDependencies` in `pnpm-workspace.yaml`):
+`react-native-libsodium` (ADR 0011) and `expo-image-picker` (Live Photos,
+ADR 0016). Upgrading either means re-making its patch (`pnpm patch`) and a
+new dev build.
+
+**iOS journeys on EAS** (M3 Task 16): `cd app && eas build -p ios --profile
+e2e` (simulator build), then `eas workflow:run .eas/workflows/journeys-ios.yml`
+(`-F only=smoke|j2|j3|j4|j5` runs one group). They use the account's
+CI/simulator minutes; the free plan has 60 a month.
+
+Android emulator (optional, on request):
+
+```
+scripts/android-setup.sh            # once: Android SDK, emulator, AVD "cloudbox"
+curl -fsSL https://get.maestro.mobile.dev | bash   # once: Maestro (2.12 or later)
+export JAVA_HOME=$HOME/.local/share/jdk-17          # in ~/.bashrc: Maestro and
+export PATH=$JAVA_HOME/bin:$HOME/.maestro/bin:$PATH # Gradle need the JDK
+emulator -avd cloudbox &            # start the emulator
+make app-android                    # build and install the debug app on it
+```
 
 ## Test
 
@@ -124,6 +160,10 @@ make test        # needs Go and Node: Go tests run twice (with and without
 make test-e2e    # Playwright + axe in Chromium: builds the web app and a
                  # sim boxd, then gives each test its own box
 make test-arm64  # box tests on linux/arm64 under QEMU (Docker)
+make test-app    # phone app unit tests (Jest)
+make apk-e2e     # Android only, on request: the E2E release APK (x86_64)
+make test-phone  # Android only, on request: Maestro journeys on the
+                 # running emulator; FLOWS="e2e-phone/flows/journey-2.yaml"
 ```
 
 The first `make test-e2e` needs a browser:

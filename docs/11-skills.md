@@ -86,7 +86,7 @@ Create these with `skill-creator` once the code exists:
 
 | Skill | What it teaches Claude |
 |-------|------------------------|
-| `run-box-locally` | `make dev`, the sim page, resetting data, pairing the emulator |
+| `run-box-locally` | `make dev`, the sim page, resetting data, pairing the iPhone (or the emulator) |
 | `add-api-endpoint` | OpenAPI first → regenerate client → handler → tests |
 | `crypto-change` | Update vectors, run Go and TS checks, never weaken parameters |
 | `deploy-to-pi` | Build, copy, install, check service and logs over SSH |

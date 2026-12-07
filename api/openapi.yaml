@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Cloud Box API
-  version: 0.5.0
+  version: 0.6.0
   description: >
     The box stores ciphertext only. Request and response bodies never carry
     plaintext file contents, names, dates, locations or keys. Conventions
@@ -66,7 +66,9 @@ paths:
       operationId: getInfo
       summary: Whether the box is set up and whether setup is open
       description: >
-        Public, so a new browser knows whether to show setup or connect.
+        Public, so a new browser knows whether to show setup or connect, and
+        the Add a device QR can carry the box's addresses and certificate
+        fingerprint (ADR 0011).
         `setupOpen` is true for 10 minutes after a short press of the power
         button while the box has no user. Errors: none beyond the default.
       security: []
@@ -838,6 +840,64 @@ paths:
         default:
           $ref: '#/components/responses/Error'
 
+  /v1/drives/external:
+    get:
+      operationId: getExternalDrive
+      summary: The external drive plugged into the box, if any (ADR 0013)
+      description: >
+        A drive the owner plugs in to copy items onto; never the box's own
+        storage or backup. 404 `drive_missing` when none is plugged in.
+      responses:
+        '200':
+          description: The drive.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExternalDrive'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /v1/drives/external/copy:
+    post:
+      operationId: copyToExternalDrive
+      summary: Copy items onto the external drive, still encrypted (ADR 0013)
+      description: >
+        Writes each item's blobs (ciphertext, verified by SHA-256) and its
+        encrypted record into `Cloud Box/` on the drive. Items that aren't
+        the caller's, are in Trash or don't exist are skipped. Owner only.
+        404 `drive_missing` when no drive is plugged in.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [itemIds]
+              properties:
+                itemIds:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    $ref: '#/components/schemas/Id'
+      responses:
+        '200':
+          description: How many were copied.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [copied, skipped]
+                properties:
+                  copied:
+                    type: integer
+                  skipped:
+                    type: integer
+        default:
+          $ref: '#/components/responses/Error'
+
 components:
   securitySchemes:
     bearer:
@@ -1072,7 +1132,7 @@ components:
     BoxInfo:
       type: object
       additionalProperties: false
-      required: [setUp, setupOpen, version]
+      required: [setUp, setupOpen, version, certSha256, addresses]
       properties:
         setUp:
           type: boolean
@@ -1081,6 +1141,20 @@ components:
         version:
           type: string
           description: boxd build version.
+        certSha256:
+          type: string
+          pattern: '^[0-9a-f]{64}$'
+          description: >
+            SHA-256 of the DER certificate the box serves, lowercase hex. The
+            pairing QR carries it and the phone app pins it (ADR 0011).
+        addresses:
+          type: array
+          minItems: 1
+          items:
+            type: string
+          description: >
+            Where the box can be reached on the home network, as `host:port`:
+            every private IPv4 address of the box, then `cloudbox.local:<port>`.
 
     SetupRequest:
       type: object
@@ -1210,7 +1284,10 @@ components:
 
     BlobRole:
       type: string
-      enum: [original, preview, thumb]
+      enum: [original, preview, thumb, live]
+      description: >
+        `live` is the paired video of a Live Photo (ADR 0012): optional, and
+        only on an item that also has an `original`.
 
     NewItem:
       type: object
@@ -1238,6 +1315,9 @@ components:
               $ref: '#/components/schemas/Id'
             thumb:
               $ref: '#/components/schemas/Id'
+            live:
+              $ref: '#/components/schemas/Id'
+              description: The paired video of a Live Photo (ADR 0012).
 
     Item:
       type: object
@@ -1394,3 +1474,16 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/Error'
+
+    ExternalDrive:
+      type: object
+      additionalProperties: false
+      required: [model, sizeBytes, freeBytes]
+      properties:
+        model:
+          type: string
+          description: The drive's model as it reports it, for example `SanDisk Extreme`.
+        sizeBytes:
+          type: integer
+        freeBytes:
+          type: integer

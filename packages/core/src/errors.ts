@@ -12,7 +12,9 @@ export type ClientErrorCode =
   | 'locked'
   | 'not_found'
   | 'unreadable'
-  | 'file_changed';
+  | 'file_changed'
+  | 'pair_link_newer'
+  | 'pair_link_invalid';
 
 const MESSAGES: Record<ClientErrorCode, string> = {
   wrong_password: 'That password is not right.',
@@ -27,6 +29,8 @@ const MESSAGES: Record<ClientErrorCode, string> = {
   not_found: 'That item or collection is not in this library.',
   unreadable: 'That album or folder cannot be read on this device.',
   file_changed: 'The file changed while it was being uploaded. Try again.',
+  pair_link_newer: 'This code is for a newer version of Cloud Box. Update the app.',
+  pair_link_invalid: 'That is not a Cloud Box code. Scan the code under Box › Add a device.',
 };
 
 /** The fewest characters (as people count them) a password may have. */

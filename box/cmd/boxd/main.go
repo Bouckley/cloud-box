@@ -23,7 +23,7 @@ var version = "dev"
 func main() {
 	if err := run(); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
-			fmt.Fprintln(os.Stderr, "usage: boxd [--hal=sim|pi] [--data=DIR] [--addr=HOST:PORT]")
+			fmt.Fprintln(os.Stderr, "usage: boxd [--hal=sim|pi] [--data=DIR] [--addr=HOST:PORT] [--backup=DIR] [--external=DIR] [--led=R,G,B [--led-active-low]]")
 			os.Exit(0)
 		}
 		fmt.Fprintln(os.Stderr, "boxd:", err)

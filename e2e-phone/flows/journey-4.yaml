@@ -1,0 +1,47 @@
+# Journey 4 on the phone (Task 11, full mode): delete a photo to Trash, find
+# it in Trash, and restore it. run.ts --seed 3. Runs in Task 16 on the iOS
+# simulator.
+appId: com.bouckley.cloudbox
+---
+- runFlow:
+    file: _backed-up.yaml
+    env:
+      N: '${3 + Number(EXTRA)}'
+- tapOn:
+    text: 'Photo, .*'
+    index: 0
+- tapOn:
+    text: 'Delete'
+- tapOn: 'Move to Trash.*'
+# iOS's own prompt for the phone copy.
+- runFlow:
+    when:
+      visible: '.*[Dd]elete.*'
+    commands:
+      - tapOn:
+          text: 'Delete'
+          index: -1
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 10000
+- runScript:
+    file: ../scripts/items.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      LIVE: '${2 + Number(EXTRA)}'
+      TRASHED: '1'
+# Trash lives under Albums › More (Task 13), as on the web.
+- tapOn:
+    text: 'Albums'
+- tapOn:
+    text: 'Trash, 1'
+- assertVisible: '30 days left|29 days left'
+- tapOn:
+    text: 'Restore .*'
+- assertVisible: 'Restored .*'
+- runScript:
+    file: ../scripts/items.js
+    env:
+      JOBS_URL: '${JOBS_URL}'
+      LIVE: '${3 + Number(EXTRA)}'
+      TRASHED: '0'

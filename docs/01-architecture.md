@@ -38,7 +38,7 @@ flowchart LR
 | `@cloudbox/crypto` | TypeScript | Key derivation, file encryption, metadata encryption, sharing keys |
 | `@cloudbox/api-client` | TypeScript | Typed client generated from `api/openapi.yaml` |
 | Web app | React + Vite | Setup, browsing, files, box settings; served by `boxd` |
-| Phone app | Expo | Pairing, automatic photo backup, browsing, free up space |
+| Phone app | Expo | Pairing, automatic photo backup, browsing, free up space, Live Photo playback, place names |
 | Relay (later) | Go | Forwards encrypted traffic when not on home Wi-Fi |
 
 ## Key flows
@@ -59,6 +59,12 @@ flowchart LR
    builds the timeline and search from that index.
 4. Thumbnails download and decrypt on demand.
 
+**Place names (phone)**
+A photo's coordinates are part of its encrypted metadata (ADR 0016). To show
+"Brighton, United Kingdom" the phone asks Apple's geocoder about the photo on
+screen, so those coordinates go to Apple; the box never sees them. This is
+the one outside service the apps talk to. Names stay in memory only.
+
 **Free up phone space**
 App removes a photo from the phone only when the box reports the item as
 stored, verified and replicated. The box copy is never touched.
@@ -68,6 +74,8 @@ stored, verified and replicated. The box copy is never touched.
 | Concern | Where | Why |
 |---------|-------|-----|
 | Thumbnails, previews | Client | Box can't read images |
+| Live Photo playback | Phone (decrypted to a temporary file while it plays) | Box can't read video |
+| Place names | Phone, via Apple's geocoder | Box can't read places |
 | Search, map, timeline | Client, from the local index | Metadata is encrypted |
 | Duplicate and blurry detection | Client | Same |
 | Storage, replication, quotas, trash purge | Box | Works on ciphertext |

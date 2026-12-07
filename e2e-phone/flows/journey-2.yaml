@@ -51,9 +51,14 @@ appId: com.bouckley.cloudbox
     file: ../scripts/replicate.js
     env:
       JOBS_URL: '${JOBS_URL}'
-- tapOn: 'Photos'
+# Backup is a page over the tabs: close it to get back to Photos.
+- tapOn:
+    label: 'Back'
+- extendedWaitUntil:
+    visible: 'Photos'
+    timeout: 10000
 - swipe:
     direction: DOWN
 - extendedWaitUntil:
-    visible: 'All 500 photos are safe'
+    visible: 'All ${500 + Number(EXTRA)} photos are safe'
     timeout: 60000

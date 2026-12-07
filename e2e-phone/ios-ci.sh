@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Runs the phone journeys on an iOS simulator (M3 Task 16; EAS Workflows
 # journeys-ios.yml, or a Mac). Each group gets a freshly erased simulator, so
-# its photo library holds only the photos run.ts seeds for it.
+# its photo library holds the photos run.ts seeds for it, plus the samples
+# every simulator comes with (run.ts passes their count to the flows as EXTRA).
 #   e2e-phone/ios-ci.sh path/to/CloudBox.app [smoke|j2|j3|j4|j5]
 set -euo pipefail
 

@@ -57,7 +57,13 @@ describe('SafetyBanner', () => {
 });
 
 describe('BackupLine', () => {
-  const state = (total: number, done: number) => ({ total, done, waiting: null, running: false });
+  const state = (total: number, done: number) => ({
+    total,
+    done,
+    counted: true,
+    waiting: null,
+    running: false,
+  });
 
   it('timeline shows the not-backed-up line', async () => {
     const { rerender } = await render(<BackupLine state={state(10, 9)} />);

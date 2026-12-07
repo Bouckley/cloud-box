@@ -58,12 +58,13 @@ export function BackupView({
   onClose: () => void;
 }) {
   const t = type();
-  const allDone = !!state && state.done >= state.total;
+  // Until the phone's photos are counted, 0 of 0 is not "all backed up".
+  const allDone = !!state && state.counted && state.done >= state.total;
   const share = state && state.total > 0 ? Math.min(1, state.done / state.total) : 0;
 
   return (
     <Page title={COPY.title} onClose={onClose}>
-      {state ? (
+      {state && state.counted ? (
         <View style={styles.card} accessible accessibilityLiveRegion="polite">
           {allDone ? (
             <View style={styles.doneRow}>

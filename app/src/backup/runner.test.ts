@@ -130,7 +130,13 @@ describe('BackupRunner', () => {
     ]);
     expect(await t.index.get('A1')).toMatchObject({ state: 'uploaded', itemId: 'item-1' });
     expect(t.cleaned).toEqual(['A1', 'A2']);
-    expect(t.runner.state()).toEqual({ total: 2, done: 2, waiting: null, running: false });
+    expect(t.runner.state()).toEqual({
+      total: 2,
+      done: 2,
+      counted: true,
+      waiting: null,
+      running: false,
+    });
   });
 
   it('skips never and unchanged uploaded', async () => {
@@ -300,6 +306,17 @@ describe('BackupRunner', () => {
     expect(t.library.uploads[0]).toMatchObject({ name: 'A1.jpg', live: 'A1.mov' });
   });
 
+  it('not counted until a pass has walked the library', async () => {
+    let wifi = false;
+    const t = await setup([asset('A1')], { onWifi: async () => wifi });
+    expect(t.runner.state()).toMatchObject({ total: 0, done: 0, counted: false });
+    await t.runner.run({});
+    expect(t.runner.state()).toMatchObject({ counted: false, waiting: 'wifi' });
+    wifi = true;
+    await t.runner.run({});
+    expect(t.runner.state()).toMatchObject({ total: 1, done: 1, counted: true });
+  });
+
   it('one pass at a time: a second run joins the first', async () => {
     const t = await setup([asset('A1')]);
     const [a, b] = await Promise.all([t.runner.run({}), t.runner.run({})]);
@@ -339,6 +356,7 @@ describe('BackupRunner', () => {
       expect(r).toMatchObject({ uploaded: 2, failed: 0 });
       expect(files.every((f) => f.cleaned())).toBe(true);
       expect(await t.index.get('A1')).toBeNull();
+      expect(t.runner.state().counted).toBe(false);
     });
 
     it('reports progress across the picked files, bytes included', async () => {

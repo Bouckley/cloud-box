@@ -91,7 +91,7 @@ const SCREENS: Record<string, () => ReactElement> = {
   ),
   Backup: () => (
     <BackupView
-      state={{ total: 120, done: 40, waiting: null, running: false }}
+      state={{ total: 120, done: 40, counted: true, waiting: null, running: false }}
       auto
       onAuto={noop}
       onFreeUp={noop}

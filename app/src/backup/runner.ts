@@ -8,6 +8,12 @@ export type BackupState = {
   /** Photos and videos to back up (all but those trashed from the phone). */
   total: number;
   done: number;
+  /**
+   * True once a pass has walked the phone's library. Until then total and
+   * done are not a count of the phone's photos, so nothing may say they are
+   * all backed up.
+   */
+  counted: boolean;
   waiting: 'wifi' | 'box' | null;
   running: boolean;
 };
@@ -82,7 +88,7 @@ function pendingRow(a: PhoneAsset): Row {
  */
 export class BackupRunner {
   #d: RunnerDeps;
-  #state: BackupState = { total: 0, done: 0, waiting: null, running: false };
+  #state: BackupState = { total: 0, done: 0, counted: false, waiting: null, running: false };
   #listeners = new Set<() => void>();
   #pass: Promise<PassResult> | null = null;
   #kind: 'all' | 'picked' | null = null;
@@ -170,6 +176,7 @@ export class BackupRunner {
       }
     }
     await this.#refresh();
+    if (!o.files) this.#set({ counted: true });
 
     // Progress through picked files: whole files done, plus the current
     // file's share of bytes sent.

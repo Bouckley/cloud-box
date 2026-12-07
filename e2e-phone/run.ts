@@ -169,6 +169,12 @@ try {
     await generate(args.seed, { recent: args.recent });
     seed(args.platform, OUT);
   }
+  // A fresh iOS simulator keeps Apple's sample photos (erase doesn't remove
+  // them, and deleting its media folder breaks addmedia), so the flows add
+  // EXTRA, the photos on the phone that weren't seeded, to their counts.
+  const extra = args.seed > 0 ? phonePhotos(args.platform) - args.seed : 0;
+  if (extra < 0) throw new Error(`the phone shows fewer photos than the ${args.seed} seeded`);
+  if (extra > 0) console.log(`${extra} photos were on the phone already`);
 
   // The box's jobs for flows, on this machine only.
   const jobs = createServer((req, res) => {
@@ -233,6 +239,8 @@ try {
     'test',
     '-e',
     `JOBS_URL=${jobsUrl}`,
+    '-e',
+    `EXTRA=${extra}`,
     '-e',
     `PAIR_LINK=${link}`,
     '-e',

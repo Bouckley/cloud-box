@@ -6,7 +6,7 @@ appId: com.bouckley.cloudbox
 - runFlow:
     file: _backed-up.yaml
     env:
-      N: '3'
+      N: '${3 + Number(EXTRA)}'
 - tapOn:
     label: 'Photo, .*'
     index: 0
@@ -43,5 +43,5 @@ appId: com.bouckley.cloudbox
     file: ../scripts/items.js
     env:
       JOBS_URL: '${JOBS_URL}'
-      LIVE: '3'
+      LIVE: '${3 + Number(EXTRA)}'
       TRASHED: '0'

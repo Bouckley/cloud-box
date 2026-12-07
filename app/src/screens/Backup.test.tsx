@@ -5,6 +5,7 @@ import { BackupView } from './Backup';
 const state = (over: Partial<BackupState> = {}): BackupState => ({
   total: 120,
   done: 40,
+  counted: true,
   waiting: null,
   running: true,
   ...over,
@@ -45,6 +46,13 @@ describe('BackupView', () => {
   it('not counted yet: Back up now is there', async () => {
     await show({ state: null });
     expect(screen.getByRole('button', { name: 'Back up now' })).toBeOnTheScreen();
+  });
+
+  it('not counted yet: never says everything is backed up', async () => {
+    await show({ state: state({ total: 0, done: 0, counted: false, running: true }) });
+    expect(screen.queryByText('All photos on this iPhone are backed up')).toBeNull();
+    expect(screen.queryByText(/backed up$/)).toBeNull();
+    expect(screen.getByRole('button', { name: 'Backing up…' })).toBeOnTheScreen();
   });
 
   it('shows {done} of {total} backed up', async () => {

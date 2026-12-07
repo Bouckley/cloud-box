@@ -7,13 +7,15 @@
 # unreachable (review C1, Task 12). With the drive back (and no replicate
 # job run, so the new photo stays verified), Free up space offers the ten,
 # not the two recent ones and not the new one: three stay on the phone.
+# EXTRA (run.ts) counts photos the simulator came with; they're years old,
+# so they are offered and removed with the ten.
 # Runs in Task 16 on the iOS simulator.
 appId: com.bouckley.cloudbox
 ---
 - runFlow:
     file: _backed-up.yaml
     env:
-      N: '12'
+      N: '${12 + Number(EXTRA)}'
 - runScript:
     file: ../scripts/post.js
     env:
@@ -49,10 +51,10 @@ appId: com.bouckley.cloudbox
       PATH: backup-in
 - tapOn: 'Free up space'
 - extendedWaitUntil:
-    visible: 'Remove 10 photos from your iPhone and iCloud. They stay safe on your box.'
+    visible: 'Remove ${10 + Number(EXTRA)} photos from your iPhone and iCloud. They stay safe on your box.'
     timeout: 60000
 - assertVisible: 'Photos from the last 30 days and your Favourites stay on this iPhone.'
-- tapOn: 'Remove 10 photos'
+- tapOn: 'Remove ${10 + Number(EXTRA)} photos'
 # First time only: the Shared Library question (owner ruling, Task 11).
 - assertVisible: 'Do you use an iCloud Shared Library?'
 - tapOn: "No, I don't"
@@ -70,7 +72,7 @@ appId: com.bouckley.cloudbox
           text: 'Delete'
           index: -1
 - extendedWaitUntil:
-    visible: "Removed 10 photos. They're in Recently Deleted on this iPhone for 30 days."
+    visible: "Removed ${10 + Number(EXTRA)} photos. They're in Recently Deleted on this iPhone for 30 days."
     timeout: 30000
 - runScript:
     file: ../scripts/phone-photos.js

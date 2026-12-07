@@ -6,7 +6,7 @@ const mockSession: { backup: unknown } = { backup: null };
 jest.mock('../session', () => ({ useSession: () => mockSession }));
 
 function fakeRunner() {
-  let s: BackupState = { total: 3, done: 1, waiting: null, running: true };
+  let s: BackupState = { total: 3, done: 1, counted: true, waiting: null, running: true };
   const fns = new Set<() => void>();
   return {
     state: () => s,
@@ -34,7 +34,13 @@ describe('useBackup', () => {
     const r = fakeRunner();
     mockSession.backup = r;
     const { result, unmount } = await renderHook(() => useBackup());
-    expect(result.current).toEqual({ total: 3, done: 1, waiting: null, running: true });
+    expect(result.current).toEqual({
+      total: 3,
+      done: 1,
+      counted: true,
+      waiting: null,
+      running: true,
+    });
     await act(async () => r.set({ done: 2 }));
     expect(result.current?.done).toBe(2);
     await unmount();

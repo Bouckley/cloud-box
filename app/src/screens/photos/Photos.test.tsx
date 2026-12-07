@@ -54,7 +54,7 @@ describe('PhotosView', () => {
     };
     await show(snap([photo('a', '2026-11-03T14:00:00Z'), photo('b', '2026-11-02T10:00:00Z')]), {
       banner: { kind: 'status', status },
-      backup: { total: 5, done: 3, waiting: null, running: true },
+      backup: { total: 5, done: 3, counted: true, waiting: null, running: true },
     });
     expect(screen.getByText('All 2 photos are safe')).toBeOnTheScreen();
     expect(screen.getByText("2 photos on this iPhone aren't backed up yet")).toBeOnTheScreen();
@@ -80,7 +80,7 @@ describe('PhotosView', () => {
 
   it('the banner and the not-backed-up line open Backup', async () => {
     const p = await show(snap([photo('a', '2026-11-03T14:00:00Z')]), {
-      backup: { total: 5, done: 4, waiting: null, running: true },
+      backup: { total: 5, done: 4, counted: true, waiting: null, running: true },
     });
     await fireEvent.press(screen.getByTestId('safety-banner'));
     expect(p.onBackup).toHaveBeenCalledTimes(1);

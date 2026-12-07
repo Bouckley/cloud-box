@@ -12,7 +12,7 @@ appId: com.bouckley.cloudbox
 - runFlow: _confirm-open.yaml
 - assertVisible: 'Type your box password'
 - tapOn:
-    text: 'Password'
+    id: 'pair-password'
 - inputText: '${PASSWORD}'
 - tapOn: 'Connect'
 - extendedWaitUntil:

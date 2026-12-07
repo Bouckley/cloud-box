@@ -91,6 +91,7 @@ export function PasswordScreen({ link }: { link: string | undefined }) {
   return (
     <Solo title={COPY.title} busy={busy}>
       <Field
+        testID="pair-password"
         label="Password"
         value={password}
         onChangeText={(v) => {

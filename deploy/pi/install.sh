@@ -14,6 +14,7 @@ die() { echo "install: $*" >&2; exit 1; }
 [ "$(uname -m)" = aarch64 ] || die "this is for a 64-bit Raspberry Pi OS (aarch64), not $(uname -m)"
 [ -x "$HERE/boxd" ] || die "boxd is missing next to install.sh"
 mountpoint -q "$DATA" || die "no drive is mounted at $DATA. Mount the main drive first (docs/09, 'Prepare the drive'): photos must not go on the SD card"
+findmnt --fstab "$DATA" >/dev/null || die "$DATA is mounted but not in /etc/fstab, so it won't be after a reboot (docs/09, 'Prepare the drive')"
 
 echo "== packages"
 apt-get update -qq
@@ -23,8 +24,10 @@ echo "== cloudbox user"
 if ! id cloudbox >/dev/null 2>&1; then
   useradd --system --home-dir "$DATA" --no-create-home --shell /usr/sbin/nologin cloudbox
 fi
+# The unit's SupplementaryGroups fails the service if a group is missing.
 for g in gpio input; do
-  getent group "$g" >/dev/null && usermod -aG "$g" cloudbox
+  groupadd -f -r "$g"
+  usermod -aG "$g" cloudbox
 done
 
 echo "== drives"
@@ -41,18 +44,18 @@ for d in /srv/cloudbox-backup /srv/cloudbox-external; do
   fi
 done
 
-echo "== boxd"
-# Stop first so the binary can be replaced on an update.
-systemctl stop cloudbox 2>/dev/null || true
-install -D -m 0755 "$HERE/boxd" /opt/cloudbox/boxd
-install -m 0644 "$HERE/cloudbox.service" /etc/systemd/system/cloudbox.service
-[ -f /etc/default/cloudbox ] || install -m 0644 "$HERE/cloudbox.default" /etc/default/cloudbox
-
 echo "== power button and watchdog"
 install -D -m 0644 "$HERE/logind-power-button.conf" /etc/systemd/logind.conf.d/cloudbox.conf
 install -D -m 0644 "$HERE/watchdog.conf" /etc/systemd/system.conf.d/cloudbox-watchdog.conf
 systemctl daemon-reexec
 systemctl restart systemd-logind
+
+echo "== boxd"
+# Stopped only while the binary is swapped, on an update.
+systemctl stop cloudbox 2>/dev/null || true
+install -D -m 0755 "$HERE/boxd" /opt/cloudbox/boxd
+install -m 0644 "$HERE/cloudbox.service" /etc/systemd/system/cloudbox.service
+[ -f /etc/default/cloudbox ] || install -m 0644 "$HERE/cloudbox.default" /etc/default/cloudbox
 
 echo "== start"
 systemctl daemon-reload

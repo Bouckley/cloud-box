@@ -48,13 +48,17 @@ func (d *drives) List(context.Context) ([]hal.Drive, error) {
 		return nil, fmt.Errorf("read mounts: %w", err)
 	}
 	mounts := parseMountinfo(string(info))
+	root := mounts["/"].majMin
 	var list []hal.Drive
 	for _, r := range d.roles {
 		if r.dir == "" {
 			continue
 		}
 		m, ok := mounts[filepath.Clean(r.dir)]
-		if !ok {
+		// A mount of the root filesystem's own device is a folder on the SD
+		// card bind-mounted onto itself (systemd's ReadWritePaths does this),
+		// not a drive (ADR 0017).
+		if !ok || m.majMin == root {
 			continue
 		}
 		size, free, err := d.statfs(r.dir)
@@ -121,8 +125,8 @@ func statfs(path string) (size, free uint64, err error) {
 
 // sysModel reads the disk's model from sysfs; a partition's is its disk's.
 func sysModel(majMin string) string {
-	for _, p := range []string{"device/model", "../device/model"} {
-		b, err := os.ReadFile(filepath.Join("/sys/dev/block", majMin, p))
+	for _, p := range modelPaths(majMin) {
+		b, err := os.ReadFile(p) //nolint:gosec // a sysfs path
 		if err == nil {
 			if m := strings.TrimSpace(string(b)); m != "" {
 				return m
@@ -130,4 +134,12 @@ func sysModel(majMin string) string {
 		}
 	}
 	return "Drive"
+}
+
+// modelPaths are where sysfs has the model of the disk at majMin: its own,
+// or, for a partition, its disk's. Built by hand, not with filepath.Join,
+// so the kernel resolves ".." through the /sys/dev/block symlink.
+func modelPaths(majMin string) []string {
+	base := "/sys/dev/block/" + majMin
+	return []string{base + "/device/model", base + "/../device/model"}
 }

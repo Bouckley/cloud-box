@@ -98,8 +98,8 @@ func TestButtonShortAndLongPresses(t *testing.T) {
 	in.Write(event(20, 0, evKey, 30, 1)) // another key: ignored
 	in.Write(event(20, 0, evKey, keyPower, 1))
 	in.Write(event(20, 500_000, evKey, keyPower, 2)) // auto-repeat
-	in.Write(event(23, 0, evKey, keyPower, 0))
-	in.Write(event(24, 0, evKey, keyPower, 0)) // release without a press: ignored
+	in.Write(event(26, 0, evKey, keyPower, 0))       // held 6 s: long (logind powers off at 5 s)
+	in.Write(event(27, 0, evKey, keyPower, 0))       // release without a press: ignored
 
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	out := make(chan hal.PressEvent, 8)
@@ -198,5 +198,40 @@ func TestNewRefusesUnmountedMain(t *testing.T) {
 	_, err := New(context.Background(), Options{MainDir: t.TempDir()})
 	if !errors.Is(err, ErrMainNotMounted) {
 		t.Fatalf("err = %v, want ErrMainNotMounted", err)
+	}
+}
+
+// systemd's ReadWritePaths (and any bind mount) makes a folder on the SD
+// card a mount point of the root filesystem's device: it is not a drive.
+func TestDrivesIgnoresBindMountsOfTheRootDevice(t *testing.T) {
+	info := `22 1 179:2 / / rw,noatime shared:1 - ext4 /dev/mmcblk0p2 rw
+30 22 8:1 / /srv/cloudbox rw,noatime shared:5 - ext4 /dev/sda1 rw
+40 22 179:2 /srv/cloudbox-backup /srv/cloudbox-backup rw,noatime - ext4 /dev/mmcblk0p2 rw
+41 22 179:2 /srv/cloudbox-external /srv/my\040stick rw,noatime - ext4 /dev/mmcblk0p2 rw
+`
+	list, err := fakeDrives(info).List(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(list) != 1 || list[0].Role != hal.RoleMain {
+		t.Fatalf("got %+v, want only the main drive", list)
+	}
+}
+
+func TestDrivesMainOnRootDeviceIsNotADrive(t *testing.T) {
+	info := `22 1 179:2 / / rw - ext4 /dev/mmcblk0p2 rw
+30 22 179:2 /srv/cloudbox /srv/cloudbox rw - ext4 /dev/mmcblk0p2 rw
+`
+	list, _ := fakeDrives(info).List(context.Background())
+	if len(list) != 0 {
+		t.Fatalf("got %+v, want none", list)
+	}
+}
+
+func TestModelPathFollowsThePartitionSymlink(t *testing.T) {
+	if got := modelPaths("8:1"); !slices.Equal(got, []string{
+		"/sys/dev/block/8:1/device/model", "/sys/dev/block/8:1/../device/model",
+	}) {
+		t.Fatalf("got %v", got)
 	}
 }

@@ -77,7 +77,11 @@ ssh <you>@cloudbox.local 'tar xzf cloudbox-pi.tar.gz && sudo cloudbox-pi/install
 - starts the service and prints the address and the certificate fingerprint
 
 `boxd` itself also refuses to start when `/srv/cloudbox` is not a mounted
-drive, so a drive that didn't mount never fills the SD card.
+drive, so a drive that didn't mount never fills the SD card. If the SSD was
+unplugged at boot, plug it in and run `sudo mount -a`; the service retries
+every 15 s and starts once it is there.
+
+The power button: a short press opens setup; holding it 5 s powers the Pi off.
 
 ## 4. Set up
 
@@ -111,8 +115,8 @@ sudo systemctl restart cloudbox
 The unit (`deploy/systemd/cloudbox.service`) runs `boxd --hal=pi
 --data=/srv/cloudbox --backup=/srv/cloudbox-backup
 --external=/srv/cloudbox-external $CLOUDBOX_ARGS` as `cloudbox`, hardened
-(`ProtectSystem=strict`, writes only to the drive folders). A drive folder
-that isn't mounted is simply treated as an unplugged drive.
+(`ProtectSystem=strict`, writes only under `/srv`). A drive folder that
+isn't a mounted drive is treated as an unplugged drive.
 
 ## Update to a new build
 

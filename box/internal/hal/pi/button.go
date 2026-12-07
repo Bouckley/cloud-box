@@ -20,8 +20,8 @@ const (
 	buttonName = "pwr_button"
 	evKey      = 1
 	keyPower   = 116
-	longPress  = 2 * time.Second
-	eventSize  = 24 // struct input_event on 64-bit Linux
+	longPress  = 5 * time.Second // logind's long press, which powers off
+	eventSize  = 24              // struct input_event on 64-bit Linux
 )
 
 type button struct{ presses chan hal.PressEvent }

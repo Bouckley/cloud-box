@@ -11,17 +11,26 @@ before the rest of M4. `boxd --hal=pi` exited with "not implemented".
 
 ## Decision
 
-- **Drives** are the role folders that are mount points (`/proc/self/mountinfo`):
+- **Drives** are the role folders that are mount points (`/proc/self/mountinfo`)
+  of a device other than the root filesystem's:
   main `--data` (`/srv/cloudbox`), backup `--backup` (`/srv/cloudbox-backup`),
   external `--external` (`/srv/cloudbox-external`). A drive that is not
-  mounted is not listed, which is how the sim shows an unplugged drive. Size
-  and free space from `statfs`, model from sysfs.
+  mounted is not listed, which is how the sim shows an unplugged drive. A
+  mount of the SD card's own device is not a drive: systemd's
+  `ReadWritePaths` bind-mounts each listed folder onto itself, which would
+  otherwise make the empty backup folder on the SD card look like a backup
+  drive, and photos read "safe" with their copy on the SD card. The unit
+  therefore grants `ReadWritePaths=/srv` as a whole. Size and free space from
+  `statfs`, model from sysfs.
 - **boxd refuses to start when `--data` is not a mounted drive**, so photos
-  never fill the SD card. The unit also has `RequiresMountsFor=/srv/cloudbox`.
+  never fill the SD card. The unit has no `RequiresMountsFor` (a failed mount
+  would stop it for good); it restarts every 15 s until the drive is mounted.
+  `install.sh` requires an fstab entry.
 - **Power button:** the Pi 5's `pwr_button` input device (KEY_POWER). Release
-  under 2 s is a short press (opens setup), longer is a long press. logind is
-  told to ignore short presses (`HandlePowerKey=ignore`) and power off on a
-  long one, so a short press no longer shuts the Pi down.
+  under 5 s is a short press (opens setup); 5 s or more is a long press,
+  which logind turns into power off (`HandlePowerKeyLongPress=poweroff`,
+  systemd 251+, fixed 5 s threshold). logind ignores short presses
+  (`HandlePowerKey=ignore`), so a short press no longer shuts the Pi down.
 - **Status light:** RGB LED on three header GPIOs, set with
   `--led=R,G,B` (`--led-active-low` for common anode) in
   `/etc/default/cloudbox`; lines found on the RP1 chip by its label

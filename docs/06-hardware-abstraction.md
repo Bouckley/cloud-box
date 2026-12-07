@@ -57,7 +57,7 @@ type HAL struct {
 
 | Interface | `sim` (laptop) | `pi` (Raspberry Pi 5) |
 |-----------|----------------|------------------------|
-| StatusLight | Logs and shows state on a dev page | RGB LED on 3 GPIO pins (periph.io) |
+| StatusLight | Logs and shows state on a dev page | The Pi 5's built-in LED (`/sys/class/leds` PWR and ACT), or an RGB LED on 3 GPIO pins |
 | PowerButton | Button on the dev page | Pi 5 power button events / GPIO |
 | Drives | Folders under `./.data`, fake sizes and SMART values | `lsblk`, `statfs`, `smartctl -j` |
 | Modules | Attach/detach/forge buttons on the dev page (M9; until then "no module") | DETECT on GPIO17; ATECC608 over I2C at 0x60 |
@@ -72,7 +72,7 @@ Pick at startup: `boxd --hal=sim` (default on non-arm64) or `--hal=pi`
 
 The `pi` implementation (`box/internal/hal/pi`, ADR 0017): drives are the
 role folders that are mount points, the power button is the Pi 5's own
-(`pwr_button`), the light is an RGB LED on GPIO set with `--led=R,G,B`
+(`pwr_button`), the light is the built-in LED, or an RGB LED on GPIO set with `--led=R,G,B`
 (`--led-active-low` for common anode), modules are "none" until M9, and SMART
 health waits for M4. `boxd --hal=pi` refuses to start when `--data` is not a
 mounted drive. arm64 keeps `pi` as its default.

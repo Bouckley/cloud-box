@@ -31,13 +31,21 @@ before the rest of M4. `boxd --hal=pi` exited with "not implemented".
   which logind turns into power off (`HandlePowerKeyLongPress=poweroff`,
   systemd 251+, fixed 5 s threshold). logind ignores short presses
   (`HandlePowerKey=ignore`), so a short press no longer shuts the Pi down.
-- **Status light:** RGB LED on three header GPIOs, set with
+- **Status light:** the Pi 5's built-in LED by default (the owner's box has
+  no other): Linux shows it as `PWR` (red) and `ACT` (green) under
+  `/sys/class/leds`. boxd sets their triggers to `none` while it runs (so ACT
+  no longer flickers for SD card activity) and restores them on stop. Safe
+  green, busy green blinking (it has no blue), attention red and green
+  together, fault red blinking, off. A udev rule gives the `gpio` group
+  write access to those two LEDs; the unit drops `ProtectKernelTunables`,
+  which would make `/sys` read-only. An RGB LED on three header GPIOs is
+  still supported, set with
   `--led=R,G,B` (`--led-active-low` for common anode) in
   `/etc/default/cloudbox`; lines found on the RP1 chip by its label
   (`pinctrl-rp1`) with `github.com/warthog618/go-gpiocdev` (pure Go, the
-  kernel's GPIO character device). Colours: safe green, busy blue blinking,
-  attention amber, fault red blinking, off. No `--led`, or no chip: the box
-  runs without a light and logs a warning.
+  kernel's GPIO character device). Its colours: safe green, busy blue
+  blinking, attention amber, fault red blinking, off. A light that can't be
+  opened (no chip, no permission) is logged, and the box runs without one.
 - **Drive health (SMART)** needs raw disk access, which the service must not
   have; `Health` returns `ErrHealthUnavailable` until M4's health warnings add
   a root-owned helper. Nothing reads it yet.

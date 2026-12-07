@@ -1,7 +1,7 @@
 // Package pi is the Raspberry Pi 5 implementation of the HAL (docs/06,
 // ADR 0017): drives are the role folders that are mount points, the power
-// button is the Pi 5's own, the status light is an RGB LED on three GPIO
-// lines, the clock is the system clock, and there are no modules (M9).
+// button is the Pi 5's own, the status light is its built-in LED (or an
+// RGB LED on three GPIO lines), the clock is the system clock, and there are no modules (M9).
 package pi
 
 import (
@@ -54,13 +54,22 @@ func New(ctx context.Context, o Options) (*Pi, error) {
 		return nil, err
 	}
 
+	// The light: an RGB LED on GPIO when --led is set, otherwise the Pi 5's
+	// built-in LED.
 	var l lines
+	colours := onboardColours
 	if o.LED != nil {
-		var err error
-		if l, err = openLED(o.LED.Pins, o.LED.ActiveLow); err != nil {
+		colours = rgbColours
+		g, err := openLED(o.LED.Pins, o.LED.ActiveLow)
+		if err != nil {
 			o.Logger.Warn("no status light", "err", err)
-			l = nil
+		} else {
+			l = g
 		}
+	} else if s, err := openSysfsLEDs(onboardLEDs, "PWR", "ACT"); err != nil {
+		o.Logger.Warn("no status light", "err", err)
+	} else {
+		l = s
 	}
 	var tick <-chan time.Time
 	if l != nil {
@@ -68,7 +77,7 @@ func New(ctx context.Context, o Options) (*Pi, error) {
 		p.closers = append(p.closers, closeFunc(func() error { t.Stop(); return nil }))
 		tick = t.C
 	}
-	p.light = newLight(l, tick)
+	p.light = newLight(l, colours, tick)
 
 	b, f, err := openButton("/", time.Now)
 	if err != nil {

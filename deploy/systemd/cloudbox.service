@@ -12,7 +12,7 @@ Wants=network-online.target
 [Service]
 User=cloudbox
 Group=cloudbox
-# gpio: the status light; input: the power button.
+# gpio: the status light (built-in LED via udev, or GPIO); input: the power button.
 SupplementaryGroups=gpio input
 EnvironmentFile=-/etc/default/cloudbox
 ExecStart=/opt/cloudbox/boxd --hal=pi --data=/srv/cloudbox --backup=/srv/cloudbox-backup --external=/srv/cloudbox-external $CLOUDBOX_ARGS
@@ -22,7 +22,8 @@ NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
-ProtectKernelTunables=true
+# No ProtectKernelTunables: it makes /sys read-only, and the status light is
+# /sys/class/leds/{ACT,PWR}. Only those two are writable (udev rule).
 ProtectKernelModules=true
 ProtectControlGroups=true
 RestrictSUIDSGID=true

@@ -93,16 +93,28 @@ power button. Then pair the iPhone from Box › Add a device.
 
 ## Status light
 
-Set the LED's GPIO pins (BCM numbers: red, green, blue) in
-`/etc/default/cloudbox`, then `sudo systemctl restart cloudbox`:
+The box uses the Pi 5's built-in LED, next to the power button:
+
+| Light | Means |
+|-------|-------|
+| Green, steady | Everything is safe |
+| Green, blinking | Busy (backing up, copying) |
+| Red and green together | Needs attention |
+| Red, blinking | Fault |
+
+While Cloud Box runs, the green LED no longer flickers for SD card activity;
+it goes back to normal when the service stops.
+
+An RGB LED wired to GPIO can be used instead: set its pins (BCM numbers:
+red, green, blue) in `/etc/default/cloudbox`, then
+`sudo systemctl restart cloudbox`:
 
 ```
 CLOUDBOX_ARGS="--led=17,27,22"                    # common cathode
 CLOUDBOX_ARGS="--led=17,27,22 --led-active-low"   # common anode
 ```
 
-Green: safe. Blue blinking: busy. Amber: needs attention. Red blinking:
-fault. No `--led`: no light; the web app and phone still show status.
+With an RGB LED, busy is blue blinking and attention amber.
 
 ## The service
 

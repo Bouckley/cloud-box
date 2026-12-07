@@ -60,7 +60,7 @@ pi-bundle: build-pi ## Package boxd and the Pi install files into dist/cloudbox-
 	mkdir -p "$(DIST_DIR)/cloudbox-pi"
 	cp "$(DIST_DIR)/boxd-linux-arm64" "$(DIST_DIR)/cloudbox-pi/boxd"
 	cp deploy/pi/install.sh deploy/pi/logind-power-button.conf deploy/pi/watchdog.conf \
-		deploy/pi/cloudbox.default deploy/systemd/cloudbox.service "$(DIST_DIR)/cloudbox-pi/"
+		deploy/pi/cloudbox.default deploy/pi/99-cloudbox-leds.rules deploy/systemd/cloudbox.service "$(DIST_DIR)/cloudbox-pi/"
 	tar -C "$(DIST_DIR)" -czf "$(DIST_DIR)/cloudbox-pi.tar.gz" cloudbox-pi
 	@echo "built $(DIST_DIR)/cloudbox-pi.tar.gz"
 

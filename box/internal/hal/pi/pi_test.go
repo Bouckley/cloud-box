@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/binary"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -138,7 +140,7 @@ func (f *fakeLines) Close() error { return nil }
 
 func TestLightColours(t *testing.T) {
 	f := &fakeLines{}
-	l := newLight(f, nil)
+	l := newLight(f, rgbColours, nil)
 	for _, c := range []struct {
 		s    hal.LightState
 		want []int
@@ -164,7 +166,7 @@ func TestLightColours(t *testing.T) {
 func TestLightBlinksBusyAndFault(t *testing.T) {
 	f := &fakeLines{}
 	tick := make(chan time.Time)
-	l := newLight(f, tick)
+	l := newLight(f, rgbColours, tick)
 	defer l.Close()
 	_ = l.Set(hal.Fault)
 	tick <- time.Time{}
@@ -184,7 +186,7 @@ func TestLightBlinksBusyAndFault(t *testing.T) {
 }
 
 func TestNoLightKeepsState(t *testing.T) {
-	l := newLight(nil, nil)
+	l := newLight(nil, rgbColours, nil)
 	if err := l.Set(hal.Attention); err != nil {
 		t.Fatal(err)
 	}
@@ -233,5 +235,83 @@ func TestModelPathFollowsThePartitionSymlink(t *testing.T) {
 		"/sys/dev/block/8:1/device/model", "/sys/dev/block/8:1/../device/model",
 	}) {
 		t.Fatalf("got %v", got)
+	}
+}
+
+// The Pi 5's built-in LED is red (PWR) and green (ACT): values are [red, green].
+func TestOnboardColours(t *testing.T) {
+	f := &fakeLines{}
+	l := newLight(f, onboardColours, nil)
+	for _, c := range []struct {
+		s    hal.LightState
+		want []int
+	}{
+		{hal.SafeSteady, []int{0, 1}},
+		{hal.BusyPulse, []int{0, 1}},
+		{hal.Attention, []int{1, 1}},
+		{hal.Fault, []int{1, 0}},
+		{hal.Off, []int{0, 0}},
+	} {
+		_ = l.Set(c.s)
+		if got := f.last(); !slices.Equal(got, c.want) {
+			t.Errorf("%v: got %v, want %v", c.s, got, c.want)
+		}
+	}
+}
+
+func fakeLED(t *testing.T, root, name, trigger string) string {
+	t.Helper()
+	dir := filepath.Join(root, name)
+	if err := os.MkdirAll(dir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	for f, v := range map[string]string{"trigger": trigger, "brightness": "1\n"} {
+		if err := os.WriteFile(filepath.Join(dir, f), []byte(v), 0o644); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func read(t *testing.T, p string) string {
+	t.Helper()
+	b, err := os.ReadFile(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return strings.TrimSpace(string(b))
+}
+
+// The LEDs are taken from their kernel triggers (SD card activity, power)
+// while boxd runs, and given back when it stops.
+func TestSysfsLEDs(t *testing.T) {
+	root := t.TempDir()
+	pwr := fakeLED(t, root, "PWR", "none [default-on] timer\n")
+	act := fakeLED(t, root, "ACT", "none timer [mmc0] heartbeat\n")
+
+	l, err := openSysfsLEDs(root, "PWR", "ACT")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if read(t, pwr+"/trigger") != "none" || read(t, act+"/trigger") != "none" {
+		t.Fatal("triggers not set to none")
+	}
+	if err := l.SetValues([]int{1, 0}); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, pwr+"/brightness") != "1" || read(t, act+"/brightness") != "0" {
+		t.Fatalf("brightness pwr=%s act=%s", read(t, pwr+"/brightness"), read(t, act+"/brightness"))
+	}
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if read(t, pwr+"/trigger") != "default-on" || read(t, act+"/trigger") != "mmc0" {
+		t.Fatalf("triggers not restored: pwr=%s act=%s", read(t, pwr+"/trigger"), read(t, act+"/trigger"))
+	}
+}
+
+func TestSysfsLEDsMissing(t *testing.T) {
+	if _, err := openSysfsLEDs(t.TempDir(), "PWR", "ACT"); err == nil {
+		t.Fatal("want an error with no LEDs")
 	}
 }

@@ -1,7 +1,8 @@
 # Cloud Box settings, read by cloudbox.service. After a change:
 #   sudo systemctl restart cloudbox
 #
-# Status light: the BCM GPIO numbers of the RGB LED's red, green and blue
-# legs, and --led-active-low for a common-anode LED. Example:
+# Status light: the Pi 5's built-in LED, unless you wire an RGB LED to GPIO.
+# Then give the BCM numbers of its red, green and blue legs, and
+# --led-active-low for a common-anode LED. Example:
 #   CLOUDBOX_ARGS="--led=17,27,22"
 CLOUDBOX_ARGS=""

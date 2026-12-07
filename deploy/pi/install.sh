@@ -50,6 +50,11 @@ install -D -m 0644 "$HERE/watchdog.conf" /etc/systemd/system.conf.d/cloudbox-wat
 systemctl daemon-reexec
 systemctl restart systemd-logind
 
+echo "== status light"
+install -m 0644 "$HERE/99-cloudbox-leds.rules" /etc/udev/rules.d/99-cloudbox-leds.rules
+udevadm control --reload
+udevadm trigger --subsystem-match=leds --action=add
+
 echo "== boxd"
 # Stopped only while the binary is swapped, on an update.
 systemctl stop cloudbox 2>/dev/null || true

@@ -32,7 +32,7 @@ Unix milliseconds (UTC).
 | `pairing_codes` | code_hash, user_id, created_by, expires_at, used_at | Single use, stored hashed |
 | `collections` | id, owner_id, kind (album/folder), parent_id, name_enc, seq, deleted_at | `deleted_at` (M2): soft delete; the row stays because trashed items still need its key |
 | `collection_keys` | collection_id, user_id, wrapped_key | One row per member |
-| `items` | id, owner_id, device_id, collection_id, file_key_enc, metadata_enc, dedupe_hash, seq, trashed_at | `seq` drives sync; no stored state (see below) |
+| `items` | id, owner_id, device_id, collection_id, file_key_enc, metadata_enc, dedupe_hash, seq, trashed_at | `seq` drives sync; no stored state (see below). `metadata_enc` is opaque to the box: name, type, size, dates, dimensions, duration, favourite and, from M3, an optional place `{lat, lon}` ([ADR 0005](decisions/0005-web-app-and-recovery.md), [ADR 0016](decisions/0016-places-and-live-playback.md)) |
 | `blobs` | id, owner_id, size, sha256 (of the ciphertext), stored_at, verified_at | |
 | `item_blobs` | item_id, blob_id, role (original/preview/thumb/live) | A blob belongs to one item; `live` is a Live Photo's paired video ([ADR 0012](decisions/0012-live-photo-blob.md)) |
 | `replicas` | blob_id, target (backup), copied_at, verified_at | Feeds "safe" status |

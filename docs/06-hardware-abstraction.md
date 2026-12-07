@@ -70,11 +70,12 @@ is simply not listed.
 Pick at startup: `boxd --hal=sim` (default on non-arm64) or `--hal=pi`
 (default on arm64).
 
-Until the `pi` implementation lands in M5, `--hal=pi` exits with "pi HAL is not
-implemented yet (milestone M5)". On an arm64 machine before M5, pass
-`--hal=sim` explicitly. **Open question for M5:** keep `pi` as the arm64
-default (fails loudly on a Pi build without hardware access) or always default
-to `sim` and require `--hal=pi` in the systemd unit (doc 09 already passes it).
+The `pi` implementation (`box/internal/hal/pi`, ADR 0017): drives are the
+role folders that are mount points, the power button is the Pi 5's own
+(`pwr_button`), the light is an RGB LED on GPIO set with `--led=R,G,B`
+(`--led-active-low` for common anode), modules are "none" until M9, and SMART
+health waits for M4. `boxd --hal=pi` refuses to start when `--data` is not a
+mounted drive. arm64 keeps `pi` as its default.
 
 ## Simulator dev page
 

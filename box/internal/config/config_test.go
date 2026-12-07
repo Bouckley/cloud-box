@@ -52,3 +52,37 @@ func TestParseRejectsEmptyData(t *testing.T) {
 		t.Fatal("expected an error for empty --data")
 	}
 }
+
+func TestParsePiFlags(t *testing.T) {
+	got, err := Parse([]string{
+		"--hal=pi", "--data=/srv/cloudbox", "--backup=/srv/cloudbox-backup",
+		"--external=/srv/cloudbox-external", "--led=17,27,22", "--led-active-low",
+	}, "arm64")
+	if err != nil {
+		t.Fatalf("Parse: %v", err)
+	}
+	want := Config{
+		HAL: HALPi, DataDir: "/srv/cloudbox", Addr: ":8443",
+		BackupDir: "/srv/cloudbox-backup", ExternalDir: "/srv/cloudbox-external",
+		LED: LED{Pins: [3]int{17, 27, 22}, Set: true, ActiveLow: true},
+	}
+	if got != want {
+		t.Fatalf("got %+v, want %+v", got, want)
+	}
+}
+
+func TestParseRejectsBadLED(t *testing.T) {
+	for _, v := range []string{"17,27", "17,27,x", "17,27,22,5", "-1,2,3", "1,1,2", "17,27,28"} {
+		if _, err := Parse([]string{"--led=" + v}, "arm64"); err == nil {
+			t.Errorf("--led=%s: expected an error", v)
+		}
+	}
+}
+
+func TestParseRejectsBackupInsideData(t *testing.T) {
+	for _, b := range []string{"/srv/cloudbox", "/srv/cloudbox/backup"} {
+		if _, err := Parse([]string{"--data=/srv/cloudbox", "--backup=" + b}, "arm64"); err == nil {
+			t.Errorf("--backup=%s: expected an error", b)
+		}
+	}
+}

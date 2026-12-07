@@ -1,0 +1,50 @@
+# ADR 0017: The Pi HAL and installing on the Pi
+
+Date: 2026-12-06 · Status: Accepted. Answers doc 06's open question on the
+arm64 default HAL.
+
+## Context
+
+The owner's Pi 5 is built: the Pi 5's own power button, an RGB LED on GPIO,
+one SSD (no backup drive yet), no OS installed. They want Cloud Box on it
+before the rest of M4. `boxd --hal=pi` exited with "not implemented".
+
+## Decision
+
+- **Drives** are the role folders that are mount points (`/proc/self/mountinfo`):
+  main `--data` (`/srv/cloudbox`), backup `--backup` (`/srv/cloudbox-backup`),
+  external `--external` (`/srv/cloudbox-external`). A drive that is not
+  mounted is not listed, which is how the sim shows an unplugged drive. Size
+  and free space from `statfs`, model from sysfs.
+- **boxd refuses to start when `--data` is not a mounted drive**, so photos
+  never fill the SD card. The unit also has `RequiresMountsFor=/srv/cloudbox`.
+- **Power button:** the Pi 5's `pwr_button` input device (KEY_POWER). Release
+  under 2 s is a short press (opens setup), longer is a long press. logind is
+  told to ignore short presses (`HandlePowerKey=ignore`) and power off on a
+  long one, so a short press no longer shuts the Pi down.
+- **Status light:** RGB LED on three header GPIOs, set with
+  `--led=R,G,B` (`--led-active-low` for common anode) in
+  `/etc/default/cloudbox`; lines found on the RP1 chip by its label
+  (`pinctrl-rp1`) with `github.com/warthog618/go-gpiocdev` (pure Go, the
+  kernel's GPIO character device). Colours: safe green, busy blue blinking,
+  attention amber, fault red blinking, off. No `--led`, or no chip: the box
+  runs without a light and logs a warning.
+- **Drive health (SMART)** needs raw disk access, which the service must not
+  have; `Health` returns `ErrHealthUnavailable` until M4's health warnings add
+  a root-owned helper. Nothing reads it yet.
+- **Modules:** none until M9. **Clock:** the system clock.
+- **arm64 still defaults to `--hal=pi`**; the unit passes it anyway.
+- **Install:** `make pi-bundle` builds `dist/cloudbox-pi.tar.gz` (boxd, unit,
+  logind and watchdog drop-ins, `/etc/default/cloudbox`, `install.sh`).
+  `install.sh` makes the `cloudbox` user (groups `gpio`, `input`), owns the
+  drive folders, installs and starts the hardened unit, and prints the
+  address and certificate fingerprint.
+
+## Consequences
+
+- With one drive, nothing reads "safe" and Free up space offers nothing,
+  because safe means on the backup copy. That is the truth until a backup
+  drive is mounted at `/srv/cloudbox-backup`.
+- The LED pins are configuration, not code, so rewiring needs no new build.
+- Not covered yet (M4/M5): SMART health, thermal checks (gate 5), the 72 h
+  soak (gate 4), shutdown on long press from boxd itself.

@@ -9,7 +9,7 @@ DATA_DIR := $(CURDIR)/.data
 DIST_DIR := $(CURDIR)/dist
 VERSION  ?= $(shell git describe --always --dirty 2>/dev/null || echo dev)
 
-.PHONY: help dev web test test-e2e test-arm64 build-pi reset-dev lint generate check-generated app-android test-app apk-e2e test-phone
+.PHONY: help dev web test test-e2e test-arm64 build-pi pi-bundle reset-dev lint generate check-generated app-android test-app apk-e2e test-phone
 
 help: ## List targets
 	@grep -E '^[a-z0-9-]+:.*## ' Makefile | awk 'BEGIN {FS = ":.*## "} {printf "  %-16s %s\n", $$1, $$2}'
@@ -54,6 +54,15 @@ build-pi: web ## Cross-compile boxd, with the web app embedded, for the Raspberr
 		-ldflags "-s -w -X main.version=$(VERSION)" \
 		-o "$(DIST_DIR)/boxd-linux-arm64" ./cmd/boxd
 	@echo "built $(DIST_DIR)/boxd-linux-arm64"
+
+pi-bundle: build-pi ## Package boxd and the Pi install files into dist/cloudbox-pi.tar.gz (docs/09)
+	rm -rf "$(DIST_DIR)/cloudbox-pi"
+	mkdir -p "$(DIST_DIR)/cloudbox-pi"
+	cp "$(DIST_DIR)/boxd-linux-arm64" "$(DIST_DIR)/cloudbox-pi/boxd"
+	cp deploy/pi/install.sh deploy/pi/logind-power-button.conf deploy/pi/watchdog.conf \
+		deploy/pi/cloudbox.default deploy/systemd/cloudbox.service "$(DIST_DIR)/cloudbox-pi/"
+	tar -C "$(DIST_DIR)" -czf "$(DIST_DIR)/cloudbox-pi.tar.gz" cloudbox-pi
+	@echo "built $(DIST_DIR)/cloudbox-pi.tar.gz"
 
 reset-dev: ## Delete local dev data (./.data), including the dev TLS certificate
 	@echo "deleting $(DATA_DIR) (dev data and dev certificate; paired dev apps must re-pair)"

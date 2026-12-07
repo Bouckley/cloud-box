@@ -20,6 +20,7 @@ import (
 	"github.com/Bouckley/cloud-box/box/internal/devcert"
 	"github.com/Bouckley/cloud-box/box/internal/export"
 	"github.com/Bouckley/cloud-box/box/internal/hal"
+	"github.com/Bouckley/cloud-box/box/internal/hal/pi"
 	"github.com/Bouckley/cloud-box/box/internal/hal/sim"
 	"github.com/Bouckley/cloud-box/box/internal/jobs"
 	"github.com/Bouckley/cloud-box/box/internal/library"
@@ -41,16 +42,57 @@ type Server struct {
 	jobs        *jobs.Runner
 	auth        *auth.Service
 	hal         hal.HAL
+	hw          hardware
 	deps        api.Deps
 }
 
+// hardware is the sim or the Pi.
+type hardware interface {
+	HAL() hal.HAL
+	Light() hal.LightState
+	Close() error
+}
+
+// openHardware opens the configured HAL; simHW is non-nil only for the sim,
+// whose dev API (built with -tags sim) drives it.
+func openHardware(cfg config.Config, logger *slog.Logger) (hardware, *sim.Sim, error) {
+	if cfg.HAL != config.HALPi {
+		s := sim.New(cfg.DataDir)
+		return simHardware{s}, s, nil
+	}
+	o := pi.Options{
+		MainDir: cfg.DataDir, BackupDir: cfg.BackupDir, ExternalDir: cfg.ExternalDir, Logger: logger,
+	}
+	if cfg.LED.Set {
+		o.LED = &pi.LEDOptions{Pins: cfg.LED.Pins, ActiveLow: cfg.LED.ActiveLow}
+	}
+	p, err := pi.New(context.Background(), o)
+	if err != nil {
+		return nil, nil, err
+	}
+	return p, nil, nil
+}
+
+type simHardware struct{ *sim.Sim }
+
+func (simHardware) Close() error { return nil }
+
 // New prepares the data directory, TLS certificate and database, builds
-// every service on the simulated hardware (the Pi HAL arrives in M5) and
+// every service on the configured hardware (sim or pi) and
 // the background jobs.
 func New(cfg config.Config, version string, logger *slog.Logger) (*Server, error) {
-	if cfg.HAL == config.HALPi {
-		return nil, errors.New("pi HAL is not implemented yet (milestone M5)")
+	// The hardware first: on the Pi it checks the main drive is mounted
+	// before anything is written to the data folder.
+	hw, simHW, err := openHardware(cfg, logger)
+	if err != nil {
+		return nil, err
 	}
+	built := false
+	defer func() {
+		if !built {
+			_ = hw.Close()
+		}
+	}()
 	if err := os.MkdirAll(cfg.DataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
 	}
@@ -68,7 +110,6 @@ func New(cfg config.Config, version string, logger *slog.Logger) (*Server, error
 		return nil, err
 	}
 
-	hw := sim.New(cfg.DataDir)
 	h := hw.HAL()
 	authSvc := auth.New(db, h.Clock)
 	blobSvc := blobs.New(db, h)
@@ -100,11 +141,13 @@ func New(cfg config.Config, version string, logger *slog.Logger) (*Server, error
 	}
 	deps := api.Deps{
 		Version: version, Logger: logger, Auth: authSvc, Blobs: blobSvc, Library: lib,
-		Trash: trashSvc, Status: st, Export: export.New(db, h, lib), Sim: hw, Jobs: runner, Web: web.Handler(),
+		Trash: trashSvc, Status: st, Export: export.New(db, h, lib), Sim: simHW, Jobs: runner, Web: web.Handler(),
 		CertDER: cert.Certificate[0],
 	}
 
+	built = true
 	return &Server{
+		hw:   hw,
 		db:   db,
 		jobs: runner,
 		auth: authSvc,
@@ -132,6 +175,7 @@ func (s *Server) Fingerprint() string { return s.fingerprint }
 // is cancelled, then shuts down gracefully and closes the database. It
 // returns nil after a clean shutdown.
 func (s *Server) Serve(ctx context.Context, ln net.Listener) error {
+	defer s.hw.Close()
 	defer s.db.Close()
 	if tcp, ok := ln.Addr().(*net.TCPAddr); ok {
 		s.deps.Port = tcp.Port

@@ -7,6 +7,7 @@ import (
 	"crypto/x509"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"io"
 	"log/slog"
 	"net"
@@ -19,6 +20,7 @@ import (
 
 	"github.com/Bouckley/cloud-box/box/internal/config"
 	"github.com/Bouckley/cloud-box/box/internal/hal"
+	"github.com/Bouckley/cloud-box/box/internal/hal/pi"
 )
 
 func newServer(t *testing.T) (*Server, string) {
@@ -113,11 +115,17 @@ func TestTLSMinVersion(t *testing.T) {
 	}
 }
 
-func TestRejectsPiHAL(t *testing.T) {
-	cfg := config.Config{HAL: config.HALPi, DataDir: t.TempDir(), Addr: ":0"}
+// On the Pi, a data folder that isn't a mounted drive is the SD card: boxd
+// refuses to start rather than fill it (ADR 0017).
+func TestPiHALRefusesUnmountedData(t *testing.T) {
+	dataDir := t.TempDir()
+	cfg := config.Config{HAL: config.HALPi, DataDir: dataDir, Addr: ":0"}
 	_, err := New(cfg, "test", slog.New(slog.NewTextHandler(io.Discard, nil)))
-	if err == nil || err.Error() != "pi HAL is not implemented yet (milestone M5)" {
-		t.Fatalf("err = %v, want the pi-not-implemented error", err)
+	if !errors.Is(err, pi.ErrMainNotMounted) {
+		t.Fatalf("err = %v, want pi.ErrMainNotMounted", err)
+	}
+	if _, err := os.Stat(filepath.Join(dataDir, "db")); !os.IsNotExist(err) {
+		t.Fatalf("created %s/db before checking the drive", dataDir)
 	}
 }
 

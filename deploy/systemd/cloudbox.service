@@ -1,0 +1,33 @@
+# Cloud Box on a Raspberry Pi 5 (docs/09, ADR 0017). Installed by
+# deploy/pi/install.sh; settings (status light pins) live in
+# /etc/default/cloudbox.
+[Unit]
+Description=Cloud Box
+After=network-online.target local-fs.target
+Wants=network-online.target
+# Don't start until the main drive is mounted (fstab, nofail).
+RequiresMountsFor=/srv/cloudbox
+
+[Service]
+User=cloudbox
+Group=cloudbox
+# gpio: the status light; input: the power button.
+SupplementaryGroups=gpio input
+EnvironmentFile=-/etc/default/cloudbox
+ExecStart=/opt/cloudbox/boxd --hal=pi --data=/srv/cloudbox --backup=/srv/cloudbox-backup --external=/srv/cloudbox-external $CLOUDBOX_ARGS
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+# "-": a drive that isn't there doesn't stop the box starting.
+ReadWritePaths=/srv/cloudbox -/srv/cloudbox-backup -/srv/cloudbox-external
+
+[Install]
+WantedBy=multi-user.target

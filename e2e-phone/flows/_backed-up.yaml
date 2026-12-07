@@ -9,7 +9,7 @@ appId: com.bouckley.cloudbox
 - runFlow: _confirm-open.yaml
 - assertVisible: 'Type your box password'
 - tapOn:
-    label: 'Password'
+    text: 'Password'
 - inputText: '${PASSWORD}'
 - tapOn: 'Connect'
 - extendedWaitUntil:
@@ -36,7 +36,7 @@ appId: com.bouckley.cloudbox
 # Uploads finish, then the box copies them; refresh until the banner agrees.
 - repeat:
     while:
-      notVisible: 'All ${N} photos are safe'
+      notVisible: 'All ${N} photos are safe.*'
     times: 30
     commands:
       - runScript:
@@ -47,4 +47,4 @@ appId: com.bouckley.cloudbox
           direction: DOWN
       - waitForAnimationToEnd:
           timeout: 4000
-- assertVisible: 'All ${N} photos are safe'
+- assertVisible: 'All ${N} photos are safe.*'

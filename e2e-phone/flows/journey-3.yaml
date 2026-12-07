@@ -8,10 +8,10 @@ appId: com.bouckley.cloudbox
     env:
       N: '${3 + Number(EXTRA)}'
 - tapOn:
-    label: 'Photo, .*'
+    text: 'Photo, .*'
     index: 0
 - tapOn:
-    label: 'Delete'
+    text: 'Delete'
 - assertVisible: 'Delete this photo?'
 - tapOn: 'Remove from iPhone and iCloud.*'
 # First time only: the Shared Library question (owner ruling, Task 11).
@@ -26,8 +26,8 @@ appId: com.bouckley.cloudbox
           text: 'Delete'
           index: -1
 - tapOn:
-    label: 'Close'
-- assertVisible: 'All ${3 + Number(EXTRA)} photos are safe'
+    text: 'Close'
+- assertVisible: 'All ${3 + Number(EXTRA)} photos are safe.*'
 - runScript:
     file: ../scripts/items.js
     env:

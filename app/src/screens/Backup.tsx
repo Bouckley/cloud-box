@@ -107,6 +107,7 @@ export function BackupView({
             <Text style={[styles.secondary, { fontSize: t.sm }]}>{COPY.autoDetail}</Text>
           </View>
           <Switch
+            testID="auto-backup-switch"
             accessibilityLabel={COPY.auto}
             accessibilityHint={COPY.autoDetail}
             value={auto === true}

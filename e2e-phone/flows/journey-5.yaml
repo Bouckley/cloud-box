@@ -32,9 +32,9 @@ appId: com.bouckley.cloudbox
     id: 'safety-banner'
 - assertVisible: 'Backup'
 - tapOn:
-    label: 'Back up automatically'
+    id: 'auto-backup-switch'
 - tapOn:
-    label: 'Back up automatically'
+    id: 'auto-backup-switch'
 - extendedWaitUntil:
     visible: 'All photos on this iPhone are backed up'
     timeout: 120000
@@ -43,7 +43,7 @@ appId: com.bouckley.cloudbox
     visible: "Nothing to remove yet. Photos can be removed once they're on the backup copy."
     timeout: 60000
 - tapOn:
-    label: 'Back'
+    text: 'Back'
 - runScript:
     file: ../scripts/post.js
     env:

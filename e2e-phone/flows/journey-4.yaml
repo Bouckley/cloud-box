@@ -8,10 +8,10 @@ appId: com.bouckley.cloudbox
     env:
       N: '${3 + Number(EXTRA)}'
 - tapOn:
-    label: 'Photo, .*'
+    text: 'Photo, .*'
     index: 0
 - tapOn:
-    label: 'Delete'
+    text: 'Delete'
 - tapOn: 'Move to Trash.*'
 # iOS's own prompt for the phone copy.
 - runFlow:
@@ -32,12 +32,12 @@ appId: com.bouckley.cloudbox
       TRASHED: '1'
 # Trash lives under Albums › More (Task 13), as on the web.
 - tapOn:
-    label: 'Albums'
+    text: 'Albums'
 - tapOn:
-    label: 'Trash, 1'
+    text: 'Trash, 1'
 - assertVisible: '30 days left|29 days left'
 - tapOn:
-    label: 'Restore .*'
+    text: 'Restore .*'
 - assertVisible: 'Restored .*'
 - runScript:
     file: ../scripts/items.js

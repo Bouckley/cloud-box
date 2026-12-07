@@ -12,7 +12,7 @@ appId: com.bouckley.cloudbox
 - runFlow: _confirm-open.yaml
 - assertVisible: 'Type your box password'
 - tapOn:
-    label: 'Password'
+    text: 'Password'
 - inputText: '${PASSWORD}'
 - tapOn: 'Connect'
 - extendedWaitUntil:
@@ -42,7 +42,7 @@ appId: com.bouckley.cloudbox
     id: 'safety-banner'
 - assertVisible: 'Automatic backup is off. Turn it on to back up new photos.'
 - tapOn:
-    label: 'Back up automatically'
+    id: 'auto-backup-switch'
 - extendedWaitUntil:
     visible: 'All photos on this iPhone are backed up'
     timeout: 900000
@@ -53,12 +53,12 @@ appId: com.bouckley.cloudbox
       JOBS_URL: '${JOBS_URL}'
 # Backup is a page over the tabs: close it to get back to Photos.
 - tapOn:
-    label: 'Back'
+    text: 'Back'
 - extendedWaitUntil:
     visible: 'Photos'
     timeout: 10000
 - swipe:
     direction: DOWN
 - extendedWaitUntil:
-    visible: 'All ${500 + Number(EXTRA)} photos are safe'
+    visible: 'All ${500 + Number(EXTRA)} photos are safe.*'
     timeout: 60000
